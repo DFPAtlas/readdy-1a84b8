@@ -360,7 +360,7 @@ export default function OnboardingPage() {
 
   // ── Existing wedding handler ──
   const handleGoToDashboard = () => navigate('/app/dashboard');
-  const handleCreateAnother = () => setCurrentStep(0);
+  const handleCreateAnother = () => setCurrentStep(1);
 
   // ── Compute progress ──
   const progressPercent = Math.round(((currentStep + 1) / STEPS.length) * 100);

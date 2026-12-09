@@ -128,12 +128,26 @@ export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const mountedRef = useRef(true);
-  const initialisedRef = useRef(false);
+  const sessionGeneration = useRef(0);
+  const sessionKey = JSON.stringify([user?.id, isDemoSession]);
+  const [stateSessionKey, setStateSessionKey] = useState(sessionKey);
+
+  // Reset before rendering consumers, while preserving their sign-in and routing state.
+  if (stateSessionKey !== sessionKey) {
+    setStateSessionKey(sessionKey);
+    setWeddings([]);
+    setActiveWedding(null);
+    setActiveMembership(null);
+    setWeddingState('loading');
+    setError(null);
+    setLoading(true);
+  }
 
   // ── Fetch memberships + weddings ──
 
   const fetchWeddings = useCallback(async () => {
     if (!user?.id) return;
+    const generation = sessionGeneration.current;
 
     setLoading(true);
     setError(null);
@@ -168,7 +182,7 @@ export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
         .eq('user_id', user.id)
         .eq('status', 'active');
 
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || generation !== sessionGeneration.current) return;
 
       if (queryErr) {
         if (queryErr.code === '42P01') {
@@ -232,11 +246,11 @@ export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
         }
       }
     } catch (err: unknown) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || generation !== sessionGeneration.current) return;
       setError(err instanceof Error ? err.message : 'Failed to load wedding memberships');
       setWeddingState('error');
     } finally {
-      if (mountedRef.current) setLoading(false);
+      if (mountedRef.current && generation === sessionGeneration.current) setLoading(false);
     }
   }, [user?.id]);
 
@@ -246,7 +260,6 @@ export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
     mountedRef.current = true;
 
     if (authLoading) return;
-    if (initialisedRef.current) return;
 
     if (isDemoSession) {
       setLoading(false);
@@ -260,17 +273,18 @@ export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    initialisedRef.current = true;
     fetchWeddings();
 
     return () => {
       mountedRef.current = false;
+      sessionGeneration.current += 1;
     };
   }, [authLoading, user?.id, isDemoSession, fetchWeddings]);
 
   // ── Select wedding ──
 
   const selectWedding = useCallback(async (weddingId: string) => {
+    const generation = sessionGeneration.current;
     const matched = weddings.find((w) => w.id === weddingId);
     if (!matched) {
       setError('You do not have access to this wedding.');
@@ -287,7 +301,7 @@ export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
         .eq('status', 'active')
         .maybeSingle();
 
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || generation !== sessionGeneration.current) return;
 
       if (queryErr || !data) {
         localStorage.removeItem(STORAGE_KEY);
@@ -306,13 +320,12 @@ export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
       setWeddingState('ready');
       setError(null);
     } catch (err: unknown) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || generation !== sessionGeneration.current) return;
       setError(err instanceof Error ? err.message : 'Failed to select wedding');
     }
   }, [weddings, user]);
 
   const refreshWeddings = useCallback(async () => {
-    initialisedRef.current = false;
     await fetchWeddings();
   }, [fetchWeddings]);
 
