@@ -10,6 +10,10 @@ major_version = 17
 site_url = "https://vowora.uk"
 additional_redirect_urls = ["https://vowora.uk/auth/callback", "https://www.vowora.uk/auth/callback"]
 
+[auth.email.template.invite]
+subject = "Set up your Vowora account"
+content_path = "./supabase/templates/invite.html"
+
 [functions.create-billing-portal-session]
 verify_jwt = false
 

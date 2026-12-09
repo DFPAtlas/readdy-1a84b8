@@ -54,3 +54,25 @@ test('expired confirmation shows a recovery message instead of the homepage', as
   await expect(page.getByRole('heading', {name:'Verification failed'})).toBeVisible();
   await expect(page.getByRole('link', {name:'Go to login'})).toBeVisible();
 });
+
+test('account invite sets a password before continuing to onboarding', async ({page}) => {
+  await mockAccount(page);
+  await page.goto('/auth/callback?token_hash=fixture-invite&type=invite');
+  await expect(page).toHaveURL(/\/reset-password$/);
+  await page.getByRole('button', {name:'Reject all'}).click();
+  await page.getByLabel('New password', {exact:true}).fill('fixture-only-password');
+  await page.getByLabel('Confirm new password', {exact:true}).fill('fixture-only-password');
+  const update = page.waitForRequest(request =>
+    request.method() === 'PUT' && request.url().endsWith('/auth/v1/user'),
+  );
+  await page.getByRole('button', {name:'Set new password'}).click();
+  await update;
+  await expect(page).toHaveURL(/\/app\/onboarding\?plan=complete$/);
+});
+
+test('existing account invite sent to the homepage still opens password setup', async ({page}) => {
+  await mockAccount(page);
+  await page.goto('/' + hash().replace('type=signup', 'type=invite'));
+  await expect(page).toHaveURL(/\/reset-password$/);
+  await expect(page.getByRole('heading', {name:'Set a new password'})).toBeVisible();
+});

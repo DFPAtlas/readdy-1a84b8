@@ -1,6 +1,7 @@
 import type * as React from "react";
 import { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { safeReturnPath } from '@/lib/signupIntent';
 import { supabase } from '@/lib/supabase';
 import { isDemoMode } from '@/demo/demoConfig';
 import { useAuth } from '@/context/AuthProvider';
@@ -11,12 +12,18 @@ const RINGS_BG = 'https://storage.readdy-site.link/project_files/db465b55-2978-4
 export default function ResetPasswordPage() {
   usePageSeo({
     title: 'Set a New Password — Vowora',
-    description: 'Choose a new password for your Vowora account. This secure page is only reachable from the password reset link we email to you.',
+    description: 'Choose a password for your Vowora account.',
     path: '/reset-password',
     noindex: true,
   });
 
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const inviteUserId = typeof state?.inviteUserId === 'string' ? state.inviteUserId : null;
+  const inviteDestination = safeReturnPath(typeof state?.afterPassword === 'string' ? state.afterPassword : null);
+  const destination = inviteUserId && (inviteDestination?.startsWith('/join/') || inviteDestination?.startsWith('/app/'))
+    ? inviteDestination
+    : '/app/dashboard';
   const { updatePassword, authError, clearAuthError } = useAuth();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -41,13 +48,11 @@ export default function ResetPasswordPage() {
       try {
         const { data: { session } } = await supabase.auth.getSession();
 
-        if (!session) {
+        if (!session || (inviteUserId && session.user.id !== inviteUserId)) {
           setStatus('expired');
           return;
         }
 
-        // Check if this is a recovery session (has aal2 or recovery in user metadata)
-        // The session type check: password recovery sessions have specific properties
         setStatus('ready');
       } catch {
         setStatus('expired');
@@ -55,7 +60,7 @@ export default function ResetPasswordPage() {
     };
 
     checkRecoverySession();
-  }, []);
+  }, [inviteUserId]);
 
   const validate = (): boolean => {
     const errors: Record<string, string> = {};
@@ -84,7 +89,7 @@ export default function ResetPasswordPage() {
     setLoading(false);
     if (ok) {
       setStatus('success');
-      setTimeout(() => navigate('/app/dashboard'), 2000);
+      setTimeout(() => navigate(destination, { replace: true }), 2000);
     }
   };
 
@@ -136,7 +141,7 @@ export default function ResetPasswordPage() {
                 <h1 className="font-heading text-xl text-foreground-900 mb-2">Password updated</h1>
                 <p className="text-sm text-foreground-600">
                   Your password has been changed successfully.
-                  {!isDemoMode && ' Redirecting you to the dashboard...'}
+                  {!isDemoMode && ' Continuing to your account...'}
                 </p>
                 {isDemoMode && (
                   <Link to="/login" className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-primary-500 text-white text-sm font-label font-medium hover:bg-primary-600 transition-colors cursor-pointer whitespace-nowrap mt-6">
