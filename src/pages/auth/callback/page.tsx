@@ -2,14 +2,14 @@ import { useEffect, useState, useRef } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { confirmationDestination } from '@/lib/authCallback';
 import type { EmailOtpType } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { initialInviteAccessToken, supabase } from '@/lib/supabase';
 import { isDemoMode } from '@/demo/demoConfig';
 import { usePageSeo } from '@/hooks/usePageSeo';
 
 export default function AuthCallbackPage() {
   usePageSeo({
     title: 'Verifying Your Email — Vowora',
-    description: 'Confirming your Vowora account. This page completes email verification and then takes you straight to your wedding workspace.',
+    description: 'Confirm your Vowora account and continue account setup.',
     path: '/auth/callback',
     noindex: true,
   });
@@ -37,10 +37,15 @@ export default function AuthCallbackPage() {
         if (params.get('error') || fragment.get('error')) throw new Error('Confirmation link unavailable');
         const tokenHash = params.get('token_hash');
         const type = params.get('type');
+        let inviteSessionId: string | undefined;
         if (tokenHash) {
           if (!type || !['signup', 'email', 'invite', 'magiclink'].includes(type)) throw new Error('Invalid confirmation type');
-          const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: type as EmailOtpType });
+          const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: type as EmailOtpType });
           if (error) throw error;
+          if (type === 'invite') {
+            if (!data.session) throw new Error('No invite session established');
+            inviteSessionId = data.session.user.id;
+          }
         }
         // getSession waits for the SDK's implicit-token / PKCE initialization.
         let { data: { session }, error } = await supabase.auth.getSession();
@@ -54,6 +59,15 @@ export default function AuthCallbackPage() {
         const { data: profile, error: profileError } = await supabase.from('profiles').select('onboarding_completed').eq('id', session.user.id).maybeSingle();
         if (profileError) throw profileError;
         const target = confirmationDestination(next, session.user.user_metadata, profile?.onboarding_completed === true);
+        const isInvite = inviteSessionId === session.user.id
+          || (!tokenHash && initialInviteAccessToken === session.access_token);
+        if (isInvite) {
+          navigate('/reset-password', {
+            replace: true,
+            state: { inviteUserId: session.user.id, afterPassword: target },
+          });
+          return;
+        }
         setDestination(target);
         setStatus('success');
         navigate(target, { replace: true });

@@ -71,6 +71,13 @@ Supabase Dashboard → Authentication → URL Configuration:
 - Site URL: `https://your-production-domain.com`
 - Redirect URLs: Add `https://your-production-domain.com/auth/callback`
 
+For Supabase Auth account invites, publish the repository's
+[Invite user template](../supabase/templates/invite.html) in Authentication → Emails → Invite user
+if your deployment does not push Auth configuration. Use the production Site URL
+without a trailing slash. After deploying the frontend and template, send a
+fresh test account invite and confirm that accepting it opens the password form
+before continuing to onboarding or the dashboard.
+
 ## Step 6 — Configure Storage
 
 Verify buckets exist:
