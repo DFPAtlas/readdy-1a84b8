@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 const id = '10000000-0000-4000-8000-000000000001';
 const token = () => [btoa(JSON.stringify({alg:'HS256',typ:'JWT'})), btoa(JSON.stringify({sub:id,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600})), 'test-signature'].join('.');
-async function mockAccount(page: Page, completed = false, workspace = false, accessPlan: 'free' | 'essential' | 'complete' | 'luxury' = 'complete') {
+async function mockAccount(page: Page, completed = false, workspace = false, accessPlan: 'free' | 'essential' | 'complete' | 'luxury' = 'complete', role: 'owner' | 'planner' = 'owner') {
   const user = {id,aud:'authenticated',role:'authenticated',email:'fixture@example.com',email_confirmed_at:new Date().toISOString(),user_metadata:{selected_plan:'complete'},app_metadata:{provider:'email'},created_at:new Date().toISOString()};
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
@@ -11,7 +11,7 @@ async function mockAccount(page: Page, completed = false, workspace = false, acc
       if (url.pathname.includes('/auth/v1/user')) body = user;
       if (url.pathname.includes('/auth/v1/token') || url.pathname.includes('/auth/v1/verify')) body = {access_token:token(),refresh_token:'fixture-refresh',token_type:'bearer',expires_in:3600,user};
       if (url.pathname.includes('/rest/v1/profiles')) body = [{id,email:user.email,onboarding_completed:completed}];
-      if (url.pathname.includes('/rest/v1/wedding_members') && workspace) body = [{id:'member',wedding_id:'20000000-0000-4000-8000-000000000001',user_id:id,role:'owner',status:'active',weddings:{id:'20000000-0000-4000-8000-000000000001',title:'Alex & Sam',partner_one_name:'Alex',partner_two_name:'Sam',slug:'alex-sam',status:'active',timezone:'Europe/London'}}];
+      if (url.pathname.includes('/rest/v1/wedding_members') && workspace) body = [{id:'member',wedding_id:'20000000-0000-4000-8000-000000000001',user_id:id,role,status:'active',weddings:{id:'20000000-0000-4000-8000-000000000001',title:'Alex & Sam',partner_one_name:'Alex',partner_two_name:'Sam',slug:'alex-sam',status:'active',timezone:'Europe/London'}}];
       if (url.pathname.includes('/rest/v1/rpc/get_wedding_entitlements')) body = {
         planKey: accessPlan, accessUntil: accessPlan === 'free' ? null : new Date(Date.now()+86400000).toISOString(),
         features: { invitations: accessPlan !== 'free', communications: accessPlan !== 'free', travel: accessPlan !== 'free', gallery: accessPlan !== 'free', planning: ['complete','luxury'].includes(accessPlan), suppliers: ['complete','luxury'].includes(accessPlan), budget: ['complete','luxury'].includes(accessPlan), seating: ['complete','luxury'].includes(accessPlan), weddingDay: accessPlan === 'luxury' },
@@ -39,6 +39,15 @@ test('unfinished customer saves setup without a dashboard redirect',async({page}
  await page.getByRole('button',{name:'Save & finish later',exact:true}).click();
  await expect(page).toHaveURL(/\/app\/onboarding$/);
  await expect(page.getByText('Setup progress saved.',{exact:false})).toBeVisible();
+});
+test('an active planner can open the dashboard without owner onboarding', async ({ page }) => {
+ await mockAccount(page, false, true, 'luxury', 'planner');
+ await signIn(page);
+ await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
+ await expect(page).toHaveURL(/\/app\/dashboard$/);
+ await page.goto('/app/onboarding');
+ await page.getByRole('button', { name: /Go to dashboard/ }).click();
+ await expect(page).toHaveURL(/\/app\/dashboard$/);
 });
 test('completed customer dashboard and core planning routes render',async({page})=>{
  // Visits 11 routes; on a cold dev server that takes ~23s, too close to the 30s default.
