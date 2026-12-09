@@ -118,6 +118,16 @@ function rowToMembership(row: MembershipRow): WeddingMembership {
 // ── Provider ──
 
 export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
+  const { user, isDemoSession } = useAuth();
+
+  return (
+    <AccountWeddingProvider key={JSON.stringify([user?.id, isDemoSession])}>
+      {children}
+    </AccountWeddingProvider>
+  );
+}
+
+function AccountWeddingProvider({ children }: { children: ReactNode }) {
   const { user, loading: authLoading, isDemoSession } = useAuth();
 
   const [weddings, setWeddings] = useState<AccessibleWedding[]>([]);
