@@ -59,6 +59,7 @@ test('account invite sets a password before continuing to onboarding', async ({p
   await mockAccount(page);
   await page.goto('/auth/callback?token_hash=fixture-invite&type=invite');
   await expect(page).toHaveURL(/\/reset-password$/);
+  await page.getByRole('button', {name:'Reject all'}).click();
   await page.getByLabel('New password', {exact:true}).fill('fixture-only-password');
   await page.getByLabel('Confirm new password', {exact:true}).fill('fixture-only-password');
   const update = page.waitForRequest(request =>
