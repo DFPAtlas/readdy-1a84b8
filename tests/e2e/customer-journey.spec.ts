@@ -43,8 +43,8 @@ test('unfinished customer saves setup without a dashboard redirect',async({page}
 test('an active planner can open the dashboard without owner onboarding', async ({ page }) => {
  await mockAccount(page, false, true, 'luxury', 'planner');
  await signIn(page);
- await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
  await expect(page).toHaveURL(/\/app\/dashboard$/);
+ await expect(page.getByText('Private draft', { exact: true })).toBeVisible();
  await page.goto('/app/onboarding');
  await page.getByRole('button', { name: /Go to dashboard/ }).click();
  await expect(page).toHaveURL(/\/app\/dashboard$/);
