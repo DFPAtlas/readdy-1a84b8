@@ -13,6 +13,10 @@ export default function AuthGuard({ children }: AuthGuardProps) {
   const { loading, profileLoading, isAuthenticated, isDemoSession, profile } = useAuth();
   const { weddings, loading: weddingsLoading } = useActiveWedding();
   const location = useLocation();
+  const { pathname } = location;
+  const isAdminRoute = pathname === '/app/admin' || pathname.startsWith('/app/admin/');
+  const isAccountRoute = ['/app/support', '/app/account/privacy'].includes(pathname);
+  const requiresOnboardingCheck = !isAdminRoute && !isAccountRoute && pathname !== '/app/onboarding';
 
   // ── Demo mode: always allow ──
   if (isDemoMode || isDemoSession) {
@@ -45,7 +49,7 @@ export default function AuthGuard({ children }: AuthGuardProps) {
   }
 
   // Wait for active memberships before deciding whether this account needs setup.
-  if (profileLoading || (!profile?.onboarding_completed && weddingsLoading && location.pathname !== '/app/onboarding' && !location.pathname.startsWith('/app/admin') && !['/app/support', '/app/account/privacy'].includes(location.pathname))) {
+  if (profileLoading || (requiresOnboardingCheck && !profile?.onboarding_completed && weddingsLoading)) {
     return (
       <div className="min-h-screen bg-background-50 flex items-center justify-center">
         <div className="text-center">
@@ -58,17 +62,13 @@ export default function AuthGuard({ children }: AuthGuardProps) {
     );
   }
 
-  if ((location.pathname === '/app/admin' || location.pathname.startsWith('/app/admin/'))) return <PlatformAdminGuard>{children}</PlatformAdminGuard>;
+  if (isAdminRoute) return <PlatformAdminGuard>{children}</PlatformAdminGuard>;
 
-  if (['/app/support','/app/account/privacy'].includes(location.pathname)) return <>{children}</>;
+  if (isAccountRoute) return <>{children}</>;
 
   // ── Onboarding incomplete → redirect ──
   const isInvitedMember = weddings.some(wedding => wedding.role !== 'owner' && wedding.membershipStatus === 'active');
-  if (!profile?.onboarding_completed && !isInvitedMember) {
-    // Don't redirect if already on onboarding
-    if (location.pathname === '/app/onboarding') {
-      return <>{children}</>;
-    }
+  if (requiresOnboardingCheck && !profile?.onboarding_completed && !isInvitedMember) {
     return <Navigate to="/app/onboarding" replace />;
   }
 
