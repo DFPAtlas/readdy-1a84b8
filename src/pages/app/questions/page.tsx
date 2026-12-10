@@ -16,7 +16,10 @@ const TABS = [
 
 type TabKey = typeof TABS[number]['key'];
 
+type WeddingFaqs = ReturnType<typeof useWeddingFaqs>;
+
 export default function QuestionsPage() {
+  const weddingFaqs = useWeddingFaqs();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = (searchParams.get('tab') as TabKey) || 'inbox';
 
@@ -37,13 +40,13 @@ export default function QuestionsPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          {activeTab === 'faqs' && <AddFaqButton />}
+          {activeTab === 'faqs' && <AddFaqButton addFaq={weddingFaqs.addFaq} />}
           {activeTab === 'inbox' && <QuestionSettingsButton />}
         </div>
       </div>
 
       {/* Summary cards */}
-      <SummaryCards tab={activeTab} />
+      <SummaryCards tab={activeTab} weddingFaqs={weddingFaqs} />
 
       {/* Tabs */}
       <div className="flex items-center gap-1 bg-background-100 rounded-xl p-1 mb-6 w-fit">
@@ -65,8 +68,8 @@ export default function QuestionsPage() {
 
       {/* Tab content */}
       {activeTab === 'inbox' && <InboxTab />}
-      {activeTab === 'faqs' && <FaqsTab />}
-      {activeTab === 'insights' && <InsightsTab />}
+      {activeTab === 'faqs' && <FaqsTab weddingFaqs={weddingFaqs} />}
+      {activeTab === 'insights' && <InsightsTab weddingFaqs={weddingFaqs} />}
     </div>
     </AppShell>
   );
@@ -74,9 +77,9 @@ export default function QuestionsPage() {
 
 // ── Summary Cards ──
 
-function SummaryCards({ tab }: { tab: string }) {
+function SummaryCards({ tab, weddingFaqs }: { tab: string; weddingFaqs: WeddingFaqs }) {
   const { questions, loading: qLoading } = useGuestQuestionsAdmin();
-  const { faqs, loading: fLoading } = useWeddingFaqs();
+  const { faqs, loading: fLoading } = weddingFaqs;
 
   const pendingCount = questions.filter((q) => q.status === 'pending').length;
   const answeredThisWeek = questions.filter((q) => {
@@ -373,8 +376,8 @@ function InboxTab() {
 
 // ── FAQs Tab ──
 
-function FaqsTab() {
-  const { faqs, loading, error, saving, updateFaq, duplicateFaq, archiveFaq, publishFaq, unpublishFaq, deleteFaq, reorderFaqs } = useWeddingFaqs();
+function FaqsTab({ weddingFaqs }: { weddingFaqs: WeddingFaqs }) {
+  const { faqs, loading, error, saving, updateFaq, duplicateFaq, archiveFaq, publishFaq, unpublishFaq, deleteFaq, reorderFaqs } = weddingFaqs;
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<FaqStatusFilter>('all');
@@ -641,9 +644,8 @@ function FaqEditor({ faq, onSave, onClose }: { faq: AdminFaq | null; onSave: (da
 
 // ── Add FAQ button ──
 
-function AddFaqButton() {
+function AddFaqButton({ addFaq }: { addFaq: WeddingFaqs['addFaq'] }) {
   const { activeWedding } = useActiveWedding();
-  const { addFaq } = useWeddingFaqs();
   const [show, setShow] = useState(false);
 
   const handleSave = async (data: Partial<AdminFaq>) => {
@@ -753,9 +755,9 @@ function QuestionSettingsButton() {
 
 // ── Insights Tab ──
 
-function InsightsTab() {
+function InsightsTab({ weddingFaqs }: { weddingFaqs: WeddingFaqs }) {
   const { questions, loading: qLoading } = useGuestQuestionsAdmin();
-  const { faqs, loading: fLoading } = useWeddingFaqs();
+  const { faqs, loading: fLoading } = weddingFaqs;
 
   if (qLoading || fLoading) {
     return <div className="space-y-4">{[1, 2, 3].map((i) => <div key={i} className="bg-white rounded-xl border border-secondary-100 p-4 animate-pulse"><div className="h-4 w-2/3 bg-secondary-200 rounded mb-2" /><div className="h-12 bg-secondary-100 rounded" /></div>)}</div>;
