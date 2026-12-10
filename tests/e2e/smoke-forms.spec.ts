@@ -148,3 +148,48 @@ test('contact: a server error page is shown as a readable message', async ({ pag
   await expect(page.getByText('<!DOCTYPE html>', { exact: false })).toHaveCount(0);
   await expect(page.locator('form button[type="submit"]')).toBeEnabled();
 });
+
+
+// ── Wedding Website Builder ──
+
+test('website builder: custom heading and multiline body appear in preview after saving and reloading', async ({ page }) => {
+  await seedBrowserState(page, { authenticated: true });
+  await mockBackend(page);
+
+  let savedDraft: { status?: string } | null = null;
+  await page.route(`${SUPABASE_ORIGIN}/rest/v1/wedding_website_configs**`, async (route) => {
+    const request = route.request();
+    const headers = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? '*',
+    };
+
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (request.method() === 'POST') {
+      savedDraft = { ...request.postDataJSON(), id: 'website-draft-fixture' };
+      return route.fulfill({ status: 201, headers });
+    }
+    return route.fulfill({ headers, json: savedDraft ? [savedDraft] : [] });
+  });
+
+  await page.goto('/app/website');
+  await page.getByRole('button', { name: 'Add custom section' }).click();
+
+  const heading = 'Wedding B smoke test';
+  const body = 'First line of draft content.\nSecond line of draft content.';
+  await page.locator('label').filter({ hasText: /^Public heading$/ }).locator('..').locator('input').fill(heading);
+  await page.locator('label').filter({ hasText: /^Body$/ }).locator('..').locator('textarea').fill(body);
+  const save = page.getByRole('button', { name: /Save draft/i });
+  await save.click();
+  await expect(save).toBeDisabled();
+  expect(savedDraft).toMatchObject({ status: 'draft' });
+
+  await page.reload();
+  const previewSection = page.locator('section').filter({
+    has: page.getByRole('heading', { name: heading, exact: true }),
+  });
+  await expect(previewSection.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+  await expect(previewSection.locator('p')).toHaveJSProperty('textContent', body);
+  await expect(page.getByText('Draft', { exact: true })).toBeVisible();
+});
