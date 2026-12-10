@@ -51,10 +51,10 @@ export function useWeddingFaqs() {
   const [saving, setSaving] = useState(false);
   const weddingRef = useRef<string | null>(null);
 
-  const loadFaqs = useCallback(async () => {
+  const loadFaqs = useCallback(async (force = false) => {
     const weddingId = activeWedding?.id || null;
     if (!weddingId) { setLoading(false); return; }
-    if (weddingRef.current === weddingId) return;
+    if (!force && weddingRef.current === weddingId) return;
     weddingRef.current = weddingId;
 
     setLoading(true);
@@ -121,7 +121,7 @@ export function useWeddingFaqs() {
         });
         if (insErr) throw insErr;
       }
-      await loadFaqs();
+      await loadFaqs(true);
     } finally {
       setSaving(false);
     }
@@ -144,7 +144,7 @@ export function useWeddingFaqs() {
         const { error: upErr } = await supabase.from('wedding_faqs').update(payload).eq('id', faqId);
         if (upErr) throw upErr;
       }
-      await loadFaqs();
+      await loadFaqs(true);
     } finally {
       setSaving(false);
     }
@@ -165,7 +165,7 @@ export function useWeddingFaqs() {
         });
         if (insErr) throw insErr;
       }
-      await loadFaqs();
+      await loadFaqs(true);
     } catch (err: unknown) {
       throw err;
     }
@@ -179,7 +179,7 @@ export function useWeddingFaqs() {
         const { error: upErr } = await supabase.from('wedding_faqs').update({ status: 'archived', is_published: false, updated_at: new Date().toISOString() }).eq('id', faqId);
         if (upErr) throw upErr;
       }
-      await loadFaqs();
+      await loadFaqs(true);
     } catch (err: unknown) { throw err; }
   }, [demo, loadFaqs]);
 
@@ -191,7 +191,7 @@ export function useWeddingFaqs() {
         const { error: upErr } = await supabase.from('wedding_faqs').update({ status: 'published', is_published: true, updated_at: new Date().toISOString() }).eq('id', faqId);
         if (upErr) throw upErr;
       }
-      await loadFaqs();
+      await loadFaqs(true);
     } catch (err: unknown) { throw err; }
   }, [demo, loadFaqs]);
 
@@ -203,7 +203,7 @@ export function useWeddingFaqs() {
         const { error: upErr } = await supabase.from('wedding_faqs').update({ status: 'draft', is_published: false, updated_at: new Date().toISOString() }).eq('id', faqId);
         if (upErr) throw upErr;
       }
-      await loadFaqs();
+      await loadFaqs(true);
     } catch (err: unknown) { throw err; }
   }, [demo, loadFaqs]);
 
@@ -215,7 +215,7 @@ export function useWeddingFaqs() {
         const { error: delErr } = await supabase.from('wedding_faqs').delete().eq('id', faqId);
         if (delErr) throw delErr;
       }
-      await loadFaqs();
+      await loadFaqs(true);
     } catch (err: unknown) { throw err; }
   }, [demo, loadFaqs]);
 
@@ -228,7 +228,7 @@ export function useWeddingFaqs() {
           await supabase.from('wedding_faqs').update({ sort_order: i + 1, updated_at: new Date().toISOString() }).eq('id', faqIds[i]);
         }
       }
-      await loadFaqs();
+      await loadFaqs(true);
     } catch (err: unknown) { throw err; }
   }, [demo, loadFaqs]);
 
