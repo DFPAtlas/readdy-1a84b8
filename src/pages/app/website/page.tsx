@@ -1373,7 +1373,34 @@ function PreviewContent({ config, wedding }: { config: ReturnType<typeof useWedd
             );
           }
 
-          // Generic sections (venue, travel, accommodation, dress_code, wedding_party, registry, contact, custom_text)
+          case 'custom_text': {
+            const heading = typeof cfg.public_heading === 'string' ? cfg.public_heading : '';
+            const body = typeof cfg.body === 'string' ? cfg.body : '';
+            const backgroundClass = {
+              none: '',
+              light: 'bg-secondary-50',
+              dark: 'bg-foreground-900 text-white',
+              accent: 'bg-accent-100',
+            }[String(cfg.background_style) as 'none' | 'light' | 'dark' | 'accent'] ?? '';
+
+            return (
+              <section key={section.id} id={section.id} className={`${spacing} ${backgroundClass}`}>
+                <div className={`${widthClass} mx-auto px-4 md:px-6 text-center`}>
+                  {heading.trim() && (
+                    <h2 className="text-2xl md:text-3xl font-bold mb-2" style={{ fontFamily: `"${theme.heading_font}", serif` }}>
+                      {heading}
+                    </h2>
+                  )}
+                  {body.trim() && <p className="text-sm max-w-lg mx-auto whitespace-pre-wrap break-words">{body}</p>}
+                  {!heading.trim() && !body.trim() && (
+                    <p className="text-xs opacity-50">Add a heading or body in the editor</p>
+                  )}
+                </div>
+              </section>
+            );
+          }
+
+          // Generic sections (venue, travel, accommodation, dress_code, wedding_party, registry, contact)
           default: {
             return (
               <section key={section.id} id={section.type} className={spacing}>
