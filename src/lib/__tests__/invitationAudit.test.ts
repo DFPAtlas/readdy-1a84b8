@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { expect, it } from 'vitest';
 
@@ -90,7 +91,7 @@ it('records exactly one schema-valid audit event per issued guest session', () =
     assert.notEqual(issued[0], issued[1]);
     process.stdout.write('verified');
   `;
-  expect(execFileSync(process.execPath, ['--input-type=module', '-e', harness, endpoint], {
+  expect(execFileSync(execPath, ['--input-type=module', '-e', harness, endpoint], {
     encoding: 'utf8',
     timeout: 10000,
   })).toBe('verified');
