@@ -15,7 +15,7 @@ export default function JoinWeddingPage() {
 
   const { token } = useParams();
   const { user, loading, refreshProfile } = useAuth();
-  const { refreshWeddings, selectWedding } = useActiveWedding();
+  const { refreshWeddings } = useActiveWedding();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,8 +35,7 @@ export default function JoinWeddingPage() {
             "We could not accept this invitation. Check the invited email address or ask the couple for a new link.",
         );
       await refreshProfile();
-      await refreshWeddings();
-      await selectWedding(data.weddingId);
+      await refreshWeddings(data.weddingId);
       navigate("/app/dashboard", { replace: true });
     } catch (failure) {
       setError(

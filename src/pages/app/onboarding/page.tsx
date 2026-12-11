@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { useAuth } from '@/context/AuthProvider';
-import { useActiveWedding, setActiveWeddingId } from '@/context/ActiveWeddingProvider';
+import { useActiveWedding } from '@/context/ActiveWeddingProvider';
 import { supabase } from '@/lib/supabase';
 
 // ═══════════════════════════════════════════
@@ -341,9 +341,8 @@ export default function OnboardingPage() {
       // Success — clear draft, update providers
       clearDraft();
       if (result.wedding_id) {
-        setActiveWeddingId(result.wedding_id);
         await refreshProfile();
-        await refreshWeddings();
+        await refreshWeddings(result.wedding_id);
       }
 
       setToast(result.already_provisioned

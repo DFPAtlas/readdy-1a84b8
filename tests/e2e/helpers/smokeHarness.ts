@@ -115,7 +115,7 @@ export async function seedBrowserState(page: Page, options: { authenticated: boo
     authKey: authStorageKey(),
     session: JSON.stringify(fixtureSession()),
     consentKey: COOKIE_CONSENT_STORAGE_KEY,
-    weddingKey: ACTIVE_WEDDING_STORAGE_KEY,
+    weddingKey: `${ACTIVE_WEDDING_STORAGE_KEY}:${IDS.user}`,
     weddingId: IDS.wedding,
   };
 
