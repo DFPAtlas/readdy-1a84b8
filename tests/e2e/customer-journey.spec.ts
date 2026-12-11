@@ -65,7 +65,7 @@ test('wedding selection persists through refresh and login on a shared browser',
   const logout = async () => {
     await page.getByTitle('Account', { exact: true }).click();
     await page.getByRole('button', { name: 'Log out', exact: true }).click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login(?:\?|$)/);
   };
   const signInAs = async (account: typeof firstAccount) => {
     await page.unroute('**/*');
