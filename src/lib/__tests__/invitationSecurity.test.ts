@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { edgeGuestCorsHeaders, resolveGuestCorsOrigin } from '../../../supabase/functions/_shared/guestAccess';
 import { hardenHeaders, secureHandler } from '../../../supabase/functions/_shared/httpSecurity';
