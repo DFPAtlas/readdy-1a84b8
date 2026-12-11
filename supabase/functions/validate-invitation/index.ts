@@ -1,7 +1,7 @@
 import { oneRelation } from "../_shared/relations.ts";
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.4";
-import { edgeGuestCorsHeaders, newGuestSessionSecret, sha256Hex } from "../_shared/guestAccess.ts";
+import { edgeGuestCorsHeaders, resolveGuestCorsOrigin, newGuestSessionSecret, sha256Hex } from "../_shared/guestAccess.ts";
 import { secureServe } from "../_shared/httpSecurity.ts";
 
 
@@ -363,7 +363,7 @@ secureServe(async (req: Request) => {
       headers: { ...allHeaders(req), "Content-Type": "application/json" },
     });
   }
-});
+}, { resolveCorsOrigin: resolveGuestCorsOrigin });
 
 async function logAnonActivity(
   supabase: SupabaseClient,
