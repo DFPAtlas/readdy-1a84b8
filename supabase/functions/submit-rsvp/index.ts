@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
-import { edgeGuestCorsHeaders, sha256Hex, validGuestSessionSecret } from "../_shared/guestAccess.ts";
+import { edgeGuestCorsHeaders, resolveGuestCorsOrigin, sha256Hex, validGuestSessionSecret } from "../_shared/guestAccess.ts";
 import { secureServe } from "../_shared/httpSecurity.ts";
 
 
@@ -637,4 +637,4 @@ secureServe(async (req: Request) => {
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }
-});
+}, { resolveCorsOrigin: resolveGuestCorsOrigin });

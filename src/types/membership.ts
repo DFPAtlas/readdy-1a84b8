@@ -1,6 +1,7 @@
 // ── Wedding Membership Types ──
 
-export type WeddingRole = 'owner' | 'partner' | 'planner' | 'collaborator' | 'viewer';
+import type { WeddingRole } from '../../supabase/functions/_shared/weddingRole';
+export type { WeddingRole } from '../../supabase/functions/_shared/weddingRole';
 
 export type WeddingMembershipStatus = 'invited' | 'active' | 'declined' | 'revoked';
 

@@ -20,6 +20,8 @@ type Handler = (req: Request) => Response | Promise<Response>;
 export interface SecureServeOptions {
   /** false for endpoints that are never called from a browser (webhooks, workers). */
   cors?: boolean;
+  /** Overrides the browser origin policy for all responses from this endpoint. */
+  resolveCorsOrigin?: (origin: string | null) => string | null;
 }
 
 const PRODUCTION_ORIGINS = ["https://vowora.uk", "https://www.vowora.uk"];
@@ -63,7 +65,7 @@ const API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
 export function hardenHeaders(
   input: Headers,
   origin: string | null,
-  options: { cors: boolean; configured: string; local: boolean },
+  options: { cors: boolean; configured: string; local: boolean; resolveCorsOrigin?: SecureServeOptions["resolveCorsOrigin"] },
 ): Headers {
   const headers = new Headers(input);
   if (!options.cors) {
@@ -74,11 +76,12 @@ export function hardenHeaders(
       "Access-Control-Allow-Credentials",
       "Access-Control-Max-Age",
     ]) headers.delete(name);
-  } else if (headers.get("Access-Control-Allow-Origin") === "*") {
+  } else if (options.resolveCorsOrigin || headers.get("Access-Control-Allow-Origin") === "*") {
     headers.delete("Access-Control-Allow-Origin");
-    if (isTrustedOrigin(origin, options.configured, options.local)) {
-      headers.set("Access-Control-Allow-Origin", origin as string);
-    }
+    const allowedOrigin = options.resolveCorsOrigin
+      ? options.resolveCorsOrigin(origin)
+      : isTrustedOrigin(origin, options.configured, options.local) ? origin : null;
+    if (allowedOrigin) headers.set("Access-Control-Allow-Origin", allowedOrigin);
     const vary = headers.get("Vary");
     if (!vary || !/\borigin\b/i.test(vary)) {
       headers.set("Vary", vary ? `${vary}, Origin` : "Origin");
@@ -168,6 +171,7 @@ export function secureHandler(handler: Handler, options: SecureServeOptions = {}
     }
     const headers = hardenHeaders(response.headers, req.headers.get("origin"), {
       cors,
+      resolveCorsOrigin: options.resolveCorsOrigin,
       configured: env("ALLOWED_ORIGINS"),
       local: ["development", "local"].includes(env("ENVIRONMENT")),
     });

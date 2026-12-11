@@ -25,18 +25,6 @@ export function guestCorsHeaders(
   configured = "",
   local = false,
 ): Record<string, string> {
-  const production = ["https://vowora.uk", "https://www.vowora.uk"];
-  const extra = configured
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-  const allowed = new Set(
-    [...production, ...extra].filter(
-      (value) =>
-        /^https:\/\/[^/]+$/.test(value) ||
-        (local && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(value)),
-    ),
-  );
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type, x-idempotency-key",
@@ -47,20 +35,57 @@ export function guestCorsHeaders(
     "X-Content-Type-Options": "nosniff",
     Vary: "Origin",
   };
-  if (origin && allowed.has(origin))
+  if (origin && isGuestOriginAllowed(origin, configured, local))
     headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 
-export function edgeGuestCorsHeaders(req: Request): Record<string, string> {
-  const env = (
-    globalThis as typeof globalThis & {
-      Deno?: { env: { get(name: string): string | undefined } };
+const PRODUCTION_ORIGINS = ["https://vowora.uk", "https://www.vowora.uk"];
+
+function isGuestOriginAllowed(origin: string, configured: string, local: boolean): boolean {
+  if (PRODUCTION_ORIGINS.includes(origin)) return true;
+  if (!configured.split(",").some((value) => value.trim() === origin)) return false;
+
+  try {
+    const url = new URL(origin);
+    if (url.origin !== origin) return false;
+
+    const host = url.hostname.replace(/\.$/, "");
+    const localHost = host === "localhost" || host.endsWith(".localhost") ||
+      host.startsWith("127.") && /^127\.\d+\.\d+\.\d+$/.test(host) ||
+      host === "0.0.0.0" || host === "[::]" || host === "[::1]" ||
+      host.startsWith("[::ffff:7f");
+    if (localHost) return local && (url.protocol === "http:" || url.protocol === "https:");
+    return url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function guestCorsConfig(): { configured: string; local: boolean } {
+  const deno = (globalThis as typeof globalThis & {
+    Deno?: { env: { get(name: string): string | undefined } };
+  }).Deno;
+  const env = (name: string) => {
+    try {
+      return deno?.env.get(name);
+    } catch {
+      return undefined;
     }
-  ).Deno?.env;
-  return guestCorsHeaders(
-    req.headers.get("origin"),
-    env?.get("ALLOWED_ORIGINS") || "",
-    ["development", "local"].includes(env?.get("ENVIRONMENT") || ""),
-  );
+  };
+
+  const configured = [env("GUEST_ALLOWED_ORIGINS"), env("ALLOWED_ORIGINS")].join(",");
+  const isDevelopment = ["development", "local"].includes(env("ENVIRONMENT") ?? "");
+  const localFlag = env("ALLOW_LOCAL_ORIGINS");
+  return { configured, local: isDevelopment && (localFlag === undefined || localFlag === "true") };
+}
+
+export function resolveGuestCorsOrigin(origin: string | null): string | null {
+  const { configured, local } = guestCorsConfig();
+  return origin && isGuestOriginAllowed(origin, configured, local) ? origin : null;
+}
+
+export function edgeGuestCorsHeaders(req: Request): Record<string, string> {
+  const { configured, local } = guestCorsConfig();
+  return guestCorsHeaders(req.headers.get("origin"), configured, local);
 }

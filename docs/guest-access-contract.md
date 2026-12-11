@@ -87,14 +87,27 @@ what is listed here.
 | `gift-fund-create-checkout` | SHA-256 hashes before lookup (session optional) |
 
 ### CORS
-`validate-invitation`, `guest-portal-loader` and `submit-rsvp` use an environment-driven
-allowlist instead of `*`:
 
-- `GUEST_ALLOWED_ORIGINS` — comma-separated additional origins. When set, it **replaces**
-  the production default list.
-- `ALLOW_LOCAL_ORIGINS=true` — opt local development origins in alongside an explicit list.
-- Defaults (when `GUEST_ALLOWED_ORIGINS` is unset): `https://vowora.uk`,
-  `https://www.vowora.uk` plus local dev origins.
+The guest CORS helper and `invitation-send` use the same exact-origin allowlist.
+The two built-in production origins, `https://vowora.uk` and `https://www.vowora.uk`,
+are always present.
+
+- `GUEST_ALLOWED_ORIGINS` adds comma-separated origins. Use serialized HTTPS origins
+  such as `https://preview.example` without a trailing slash, path, query, or wildcard.
+- `ALLOWED_ORIGINS` continues to add origins alongside the guest-specific list for
+  compatibility with existing deployments.
+- Local development requires `ENVIRONMENT=development` or `ENVIRONMENT=local` and
+  an explicitly listed loopback origin, for example `http://localhost:3000`.
+  Set `ALLOW_LOCAL_ORIGINS=true` to opt in or `false` to opt out. If the flag is
+  unset, existing development and local environments retain support for explicitly
+  listed loopback origins. Production and unset environments reject loopback over
+  HTTP and HTTPS even when the flag is true.
+
+Responses vary by `Origin`. Unlisted origins receive no
+`Access-Control-Allow-Origin` header. `invitation-send` answers OPTIONS without a
+JWT and verifies the caller's JWT on invitation operations. Sending and link
+generation require active owner, partner or planner membership for each target
+and the applicable invitation entitlement.
 
 ### Runtime URL
 Guest functions read `SUPABASE_URL` first and fall back to `VITE_PUBLIC_SUPABASE_URL`.

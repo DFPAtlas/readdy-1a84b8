@@ -1,11 +1,11 @@
 import { requireEntitlement, entitlementErrorResponse } from '../_shared/requireEntitlement.ts';
 import { resolvePublicSiteOrigin } from "../_shared/publicSiteOrigin.ts";
-import { sha256Hex } from "../_shared/guestAccess.ts";
+import { resolveGuestCorsOrigin, sha256Hex } from "../_shared/guestAccess.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.4";
 import { secureServe } from "../_shared/httpSecurity.ts";
+import { canSendInvitation, invitationTargetIds } from "../_shared/invitationSendPolicy.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+const responseHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Cache-Control": "no-store, no-cache, must-revalidate",
@@ -262,7 +262,7 @@ function buildPlainText(
 
 secureServe(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: responseHeaders });
   }
 
   const supabaseUrl = (Deno.env.get("SUPABASE_URL") ?? Deno.env.get("VITE_PUBLIC_SUPABASE_URL"))!;
@@ -284,7 +284,7 @@ secureServe(async (req: Request) => {
     if (!authHeader?.startsWith("Bearer ")) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...responseHeaders, "Content-Type": "application/json" },
       });
     }
 
@@ -293,7 +293,7 @@ secureServe(async (req: Request) => {
     if (authErr || !user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...responseHeaders, "Content-Type": "application/json" },
       });
     }
 
@@ -312,53 +312,55 @@ secureServe(async (req: Request) => {
     if (recentSends && recentSends >= MAX_SENDS_PER_WINDOW) {
       return new Response(JSON.stringify({ error: "rate_limited", message: "Too many invitation sends. Please wait a moment." }), {
         status: 429,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...responseHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const ids = Array.isArray(invitation_ids) ? invitation_ids : invitation_id ? [invitation_id] : [];
+    const ids = invitationTargetIds(action, invitation_id, invitation_ids);
     for (const id of ids) {
       const { data: invitation } = await supabase.from('invitations').select('wedding_id').eq('id', id).maybeSingle();
-      if (!invitation) return new Response(JSON.stringify({ error: 'Invitation not found' }), { status: 404, headers: corsHeaders });
+      if (!invitation) return new Response(JSON.stringify({ error: 'Invitation not found' }), { status: 404, headers: responseHeaders });
       const { data: member } = await supabase.from('wedding_members').select('role').eq('wedding_id', invitation.wedding_id).eq('user_id', user.id).eq('status', 'active').maybeSingle();
-      if (!member || !['owner','partner','planner'].includes(member.role)) return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: corsHeaders });
+      if (!member || !canSendInvitation(member.role)) return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: responseHeaders });
       await requireEntitlement(supabase, invitation.wedding_id, 'invitations', member.role);
     }
 
+    const [targetId] = ids;
+
     // ── Send individual ──
-    if (action === "send_individual" && invitation_id) {
-      return await handleSendIndividual(supabase, invitation_id, user.id, fingerprint, resendApiKey, resendFromDomain);
+    if (action === "send_individual" && targetId) {
+      return await handleSendIndividual(supabase, targetId, user.id, fingerprint, resendApiKey, resendFromDomain);
     }
 
     // ── Send bulk ──
-    if (action === "send_bulk" && invitation_ids && Array.isArray(invitation_ids)) {
-      return await handleSendBulk(supabase, invitation_ids, user.id, fingerprint, resendApiKey, resendFromDomain);
+    if (action === "send_bulk" && ids.length > 0) {
+      return await handleSendBulk(supabase, ids, user.id, fingerprint, resendApiKey, resendFromDomain);
     }
 
     // ── Resend ──
-    if (action === "resend" && invitation_id) {
-      return await handleResend(supabase, invitation_id, user.id, fingerprint, resendApiKey, resendFromDomain);
+    if (action === "resend" && targetId) {
+      return await handleResend(supabase, targetId, user.id, fingerprint, resendApiKey, resendFromDomain);
     }
 
     // ── Preview token (generate but don't send) ──
-    if (action === "generate_token" && invitation_id) {
-      return await handleGenerateToken(supabase, invitation_id, user.id);
+    if (action === "generate_token" && targetId) {
+      return await handleGenerateToken(supabase, targetId, user.id);
     }
 
     return new Response(JSON.stringify({ error: "invalid_action" }), {
       status: 400,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...responseHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
-    const denied = entitlementErrorResponse(err, corsHeaders);
+    const denied = entitlementErrorResponse(err, responseHeaders);
     if (denied) return denied;
     console.error("invitation-send error:", err);
     return new Response(JSON.stringify({ error: "internal_error", message: "An unexpected error occurred" }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...responseHeaders, "Content-Type": "application/json" },
     });
   }
-});
+}, { resolveCorsOrigin: resolveGuestCorsOrigin });
 
 async function handleSendIndividual(
   supabase: SupabaseClient,
@@ -387,9 +389,10 @@ async function handleSendIndividual(
     .select("role")
     .eq("wedding_id", inv.wedding_id)
     .eq("user_id", userId)
+    .eq("status", "active")
     .maybeSingle();
 
-  if (!membership || !["owner", "partner", "planner", "editor"].includes(membership.role)) {
+  if (!membership || !canSendInvitation(membership.role)) {
     return jsonResponse({ error: "forbidden", message: "You don't have permission to send this invitation" });
   }
 
@@ -734,6 +737,6 @@ async function logActivity(
 function jsonResponse(data: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...responseHeaders, "Content-Type": "application/json" },
   });
 }
