@@ -50,7 +50,87 @@ interface InviteData {
   } | null;
 }
 
+const sampleInvitation: InviteData = {
+  wedding: {
+    id: DEMO_CONFIG.weddingId,
+    partner_one_name: 'Emma',
+    partner_two_name: 'James',
+    title: 'Emma & James',
+    wedding_date: '2027-04-24',
+    dress_code: 'Formal — black tie optional',
+    welcome_message: 'We are so excited to celebrate our special day with you. Thank you for being part of our journey.',
+    contact_information: 'emma.and.james@example.com',
+  },
+  invitation: {
+    id: 'demo-inv-bennett-demo',
+    formal_recipient_name: 'Mr Oliver Bennett & Miss Charlotte Ellis',
+    informal_greeting: 'Oliver & Charlotte',
+    invitation_type: 'household',
+    rsvp_deadline: '2027-03-24',
+    status: 'sent',
+    template: { style_preset: 'minimal' } as unknown as Record<string, unknown>,
+  },
+  recipients: [
+    { guest_id: 'demo-guest-oliver', guest_name: 'Oliver Bennett', recipient_role: 'primary' },
+  ],
+  events: [
+    { id: 'demo-event-welcome', event_type: 'welcome', name: 'Welcome Drinks', start_at: '2027-04-23T19:00:00+01:00' },
+    { id: 'demo-event-ceremony', event_type: 'ceremony', name: 'Wedding Ceremony', start_at: '2027-04-24T13:00:00+01:00' },
+    { id: 'demo-event-reception', event_type: 'reception', name: 'Wedding Breakfast & Reception', start_at: '2027-04-24T15:00:00+01:00' },
+    { id: 'demo-event-farewell', event_type: 'farewell', name: 'Farewell Brunch', start_at: '2027-04-25T10:30:00+01:00' },
+  ],
+  portal_settings: { show_countdown: true, show_travel: true, show_updates: true, show_contact_details: true },
+};
+
+function PublicDemoActions() {
+  const [answer, setAnswer] = useState('');
+  return (
+    <div className="space-y-6">
+      <details className="rounded-xl border border-secondary-200 p-4">
+        <summary className="cursor-pointer font-medium">View invitation details</summary>
+        <ul className="mt-4 space-y-3 text-sm">
+          {sampleInvitation.events.map(event => (
+            <li key={event.id}>
+              <strong className="block">{event.name}</strong>
+              {event.start_at && (
+                <time dateTime={event.start_at}>
+                  {new Date(event.start_at).toLocaleString('en-GB', {
+                    timeZone: 'Europe/London', dateStyle: 'medium', timeStyle: 'short',
+                  })} UK time
+                </time>
+              )}
+            </li>
+          ))}
+        </ul>
+      </details>
+      <fieldset>
+        <legend className="mx-auto mb-3 font-medium">Try a sample RSVP</legend>
+        <div className="flex flex-wrap justify-center gap-3">
+          {['Joyfully accept', 'Decline with thanks'].map(choice => (
+            <button key={choice} type="button" aria-pressed={answer === choice}
+              onClick={() => setAnswer(choice)}
+              className="rounded-lg border border-primary-500 px-4 py-3 text-primary-600 aria-pressed:bg-primary-500 aria-pressed:text-white">
+              {choice}
+            </button>
+          ))}
+        </div>
+        <p role="status" className="mt-3 text-sm">
+          {answer && `You chose “${answer}”. Nothing was sent or saved.`}
+        </p>
+        {answer && <button type="button" className="underline" onClick={() => setAnswer('')}>Reset response</button>}
+      </fieldset>
+      <a className="inline-block underline" href="/">Return to Vowora</a>
+    </div>
+  );
+}
+
 export default function InviteLandingPage() {
+  const { token } = useParams();
+  // Remount when navigating between a preview and a personal invitation.
+  return <Invitation key={token} token={token} />;
+}
+
+function Invitation({ token }: { token: string | undefined }) {
   usePageSeo({
     title: 'Your Wedding Invitation — Vowora',
     description: 'View your personal wedding invitation from the couple and respond with your RSVP details.',
@@ -58,13 +138,14 @@ export default function InviteLandingPage() {
     noindex: true,
   });
 
-  const { token } = useParams();
+  const publicPreview = !isDemoMode && token === DEMO_CONFIG.demoToken;
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!publicPreview);
   const [error, setError] = useState('');
-  const [inviteData, setInviteData] = useState<InviteData | null>(null);
+  const [inviteData, setInviteData] = useState<InviteData | null>(publicPreview ? sampleInvitation : null);
 
   useEffect(() => {
+    if (publicPreview) return;
     if (!token) {
       setError('This invitation link appears to be invalid.');
       setLoading(false);
@@ -81,37 +162,7 @@ export default function InviteLandingPage() {
       sessionStorage.setItem(DEMO_INVITE_FLAG, '1');
       try { window.history.replaceState(null, '', '/invite/demo-verified'); } catch { /* best effort */ }
       storeGuestSession(DEMO_CONFIG.guestSessionId);
-      setInviteData({
-        wedding: {
-          id: DEMO_CONFIG.weddingId,
-          partner_one_name: 'Emma',
-          partner_two_name: 'James',
-          title: 'Emma & James',
-          wedding_date: '2027-04-24',
-          dress_code: 'Formal — black tie optional',
-          welcome_message: 'We are so excited to celebrate our special day with you. Thank you for being part of our journey.',
-          contact_information: 'emma.and.james@example.com',
-        },
-        invitation: {
-          id: 'demo-inv-bennett-demo',
-          formal_recipient_name: 'Mr Oliver Bennett & Miss Charlotte Ellis',
-          informal_greeting: 'Oliver & Charlotte',
-          invitation_type: 'household',
-          rsvp_deadline: '2027-03-24',
-          status: 'sent',
-          template: { style_preset: 'minimal' } as unknown as Record<string, unknown>,
-        },
-        recipients: [
-          { guest_id: 'demo-guest-oliver', guest_name: 'Oliver Bennett', recipient_role: 'primary' },
-        ],
-        events: [
-          { id: 'demo-event-welcome', event_type: 'welcome', name: 'Welcome Drinks', start_at: '2027-04-23T19:00:00+01:00' },
-          { id: 'demo-event-ceremony', event_type: 'ceremony', name: 'Wedding Ceremony', start_at: '2027-04-24T13:00:00+01:00' },
-          { id: 'demo-event-reception', event_type: 'reception', name: 'Wedding Breakfast & Reception', start_at: '2027-04-24T15:00:00+01:00' },
-          { id: 'demo-event-farewell', event_type: 'farewell', name: 'Farewell Brunch', start_at: '2027-04-25T10:30:00+01:00' },
-        ],
-        portal_settings: { show_countdown: true, show_travel: true, show_updates: true, show_contact_details: true },
-      });
+      setInviteData(sampleInvitation);
       setLoading(false);
       return;
     }
@@ -152,7 +203,7 @@ export default function InviteLandingPage() {
         setLoading(false);
       }
     })();
-  }, [token]);
+  }, [token, publicPreview]);
 
   const handleViewDetails = (respond = false) => {
     const sessionSecret = sessionStorage.getItem('vowora_guest_session');
@@ -223,6 +274,11 @@ export default function InviteLandingPage() {
       <main className="flex-1 flex items-center justify-center px-4 py-12 md:py-20">
         <div className="w-full max-w-2xl">
           <div className={`bg-white rounded-2xl ${ps.border} border p-8 md:p-12 text-center`}>
+            {publicPreview && (
+              <p className="mb-6 rounded-lg bg-primary-50 p-3 text-sm text-primary-700">
+                Sample invitation · This preview uses fictional guests. Responses stay on this page.
+              </p>
+            )}
             {!!invitation.design_document&&<GuestInvitationDesign value={invitation.design_document} assets={invitation.design_assets}/>}
             {/* Couple names */}
             <p className={`font-heading text-4xl md:text-5xl ${ps.text} mb-2`}>
@@ -294,20 +350,22 @@ export default function InviteLandingPage() {
             )}
 
             {/* Actions */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <button
-                onClick={() => handleViewDetails()}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-primary-500 text-white text-sm font-label font-medium hover:bg-primary-600 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <i className="ri-eye-line" /> View invitation details
-              </button>
-              <button
-                onClick={() => handleViewDetails(true)}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg border border-secondary-200 text-primary-600 text-sm font-label cursor-pointer hover:bg-primary-50 whitespace-nowrap"
-              >
-                <i className="ri-check-double-line" /> Respond to invitation
-              </button>
-            </div>
+            {publicPreview ? <PublicDemoActions /> : (
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button
+                  onClick={() => handleViewDetails()}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-primary-500 text-white text-sm font-label font-medium hover:bg-primary-600 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <i className="ri-eye-line" /> View invitation details
+                </button>
+                <button
+                  onClick={() => handleViewDetails(true)}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg border border-secondary-200 text-primary-600 text-sm font-label cursor-pointer hover:bg-primary-50 whitespace-nowrap"
+                >
+                  <i className="ri-check-double-line" /> Respond to invitation
+                </button>
+              </div>
+            )}
 
             {!!template?.footer_text && (
               <p className={`text-xs ${ps.accent} opacity-60 mt-8`}>{template.footer_text as string}</p>
@@ -315,9 +373,9 @@ export default function InviteLandingPage() {
           </div>
 
           {/* Privacy note */}
-          <p className="text-center text-[10px] text-foreground-300 mt-6">
+          {!publicPreview && <p className="text-center text-[10px] text-foreground-300 mt-6">
             This is a private invitation. Please do not share this link without the couple&rsquo;s permission.
-          </p>
+          </p>}
         </div>
       </main>
     </div>
