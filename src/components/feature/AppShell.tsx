@@ -151,7 +151,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     });
     return () => { cancelled = true; };
   }, [accountUserId]);
-  const { activeWedding } = useActiveWedding();
+  const { activeWedding, weddings } = useActiveWedding();
+  const limitedNavigation = activeWedding?.role === 'viewer' || (!activeWedding && weddings.length > 0);
   const { unreadCount, notifications, markRead, markAllRead } = useNotifications();
   const appBreadcrumbs = useAppBreadcrumbs();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -212,6 +213,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   // Global search keyboard shortcut (Ctrl+K / Cmd+K / /)
   useEffect(() => {
+    if (limitedNavigation) return;
     const handler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       const isInput =
@@ -227,7 +229,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [navigate]);
+  }, [navigate, limitedNavigation]);
 
   const handleLogout = async () => {
     setMenuOpen(false);
@@ -309,6 +311,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <nav className="flex-1 overflow-y-auto py-3 px-3" role="navigation" aria-label="App navigation">
           <div className="space-y-0.5">
+            {limitedNavigation ? (
+              <>
+                <SidebarNavLink href="/app/dashboard" icon="ri-dashboard-line" label="Dashboard" isActive={isActive('/app/dashboard')} onClick={() => setSidebarOpen(false)} />
+                <SidebarNavLink href="/app/support" icon="ri-customer-service-2-line" label="Support" isActive={isActive('/app/support')} onClick={() => setSidebarOpen(false)} />
+              </>
+            ) : <>
             {/* Overview — no group label */}
             {sidebarLinks.map((link) => (
               <SidebarNavLink key={link.href} {...link} isActive={isActive(link.href)} onClick={() => setSidebarOpen(false)} />
@@ -446,6 +454,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </>
               )}
             </div>
+            </>}
 
             {/* Account — non-demo only */}
             {!isDemoMode && (
@@ -457,13 +466,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   isActive={isActive('/app/account/profile')}
                   onClick={() => setSidebarOpen(false)}
                 />
-                <SidebarNavLink
+                {!limitedNavigation && <SidebarNavLink
                   href="/app/collaborators"
                   icon="ri-team-line"
                   label="Collaborators"
                   isActive={isActive('/app/collaborators')}
                   onClick={() => setSidebarOpen(false)}
-                />
+                />}
                 <SidebarNavLink
                   href="/app/account/security"
                   icon="ri-shield-user-line"
@@ -586,7 +595,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex-1" />
 
           {/* Search button */}
-          <button
+          {!limitedNavigation && <button
             onClick={() => navigate('/app/search')}
             className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-secondary-200 bg-background-50 text-sm text-foreground-400 hover:text-foreground-600 hover:border-secondary-300 transition-colors cursor-pointer mr-3 whitespace-nowrap"
             aria-label="Search (Ctrl+K)"
@@ -595,7 +604,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <i className="ri-search-line text-sm" />
             <span className="text-xs font-label hidden lg:inline">Search...</span>
             <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded bg-secondary-100 text-[10px] font-mono text-foreground-400">⌘K</kbd>
-          </button>
+          </button>}
 
           {/* Help button */}
           <button
