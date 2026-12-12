@@ -1,5 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import GuestMap from '@/components/feature/GuestMap';
+import { guestVenues, destination } from '@/lib/guestMap';
 import { useGuestPortal } from '@/hooks/useGuestPortal';
 import type { LocalPlace } from '@/types/access';
 
@@ -39,7 +41,7 @@ export default function GuestTravelMapPage() {
   const [selectedPlace, setSelectedPlace] = useState<LocalPlace | null>(null);
 
   const places = useMemo(() => data?.localPlaces || [], [data?.localPlaces]);
-  const venues = useMemo(() => data?.weddingVenues || [], [data?.weddingVenues]);
+  const venues = useMemo(() => guestVenues(data), [data]);
   const settings = data?.portal_settings;
   const wedding = data?.wedding;
 
@@ -57,7 +59,7 @@ export default function GuestTravelMapPage() {
     }));
     const placeVenueIds = new Set(places.filter((p) => p.place_type === 'venue').map((p) => p.id));
     const dedupedVenues = venuePlaces.filter((v) => !placeVenueIds.has(v.id));
-    return [...places, ...dedupedVenues];
+    return [...dedupedVenues, ...places];
   }, [places, venues]);
 
   const filteredPlaces = useMemo(() => {
@@ -75,19 +77,7 @@ export default function GuestTravelMapPage() {
 
   const savedIds = useMemo(() => new Set((data?.savedLocations || []).map((s) => s.travel_location_id)), [data]);
 
-  const mapCentre = useMemo(() => {
-    const withCoords = allPlaces.find((p) => p.latitude && p.longitude);
-    if (withCoords?.latitude && withCoords?.longitude) {
-      return { lat: withCoords.latitude, lng: withCoords.longitude, name: withCoords.name };
-    }
-    if (venues[0]) return { name: venues[0].name };
-    return null;
-  }, [allPlaces, venues]);
 
-  const mapsApiKey = import.meta.env.VITE_PUBLIC_GOOGLE_MAPS_KEY || '';
-  const mapEmbedUrl = mapsApiKey && mapCentre
-    ? `https://www.google.com/maps/embed/v1/place?key=${mapsApiKey}&q=${encodeURIComponent(mapCentre.name)}&zoom=13`
-    : '';
 
   if (loading) {
     return (
@@ -124,7 +114,7 @@ export default function GuestTravelMapPage() {
     );
   }
 
-  const isGoogleMapsConfigured = Boolean(mapsApiKey);
+
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 md:py-10">
@@ -176,42 +166,7 @@ export default function GuestTravelMapPage() {
 
       {/* ── Map Area ── */}
       <div className="mb-8">
-        {isGoogleMapsConfigured ? (
-          <div className="rounded-xl overflow-hidden border border-secondary-200/70 h-[450px] md:h-[550px] bg-background-50">
-            <iframe
-              src={mapEmbedUrl}
-              width="100%"
-              height="100%"
-              style={{ border: 0 }}
-              allowFullScreen
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              title="Interactive wedding map"
-            />
-          </div>
-        ) : (
-          <div className="rounded-xl border border-secondary-200/70 border-dashed h-[450px] md:h-[550px] bg-secondary-50/50 flex items-center justify-center">
-            <div className="text-center px-4">
-              <div className="w-20 h-20 mx-auto flex items-center justify-center rounded-full bg-secondary-100 text-secondary-400 mb-4">
-                <i className="ri-map-2-line text-3xl" />
-              </div>
-              <h3 className="font-label text-base font-semibold text-foreground-600 mb-2">Interactive Map Unavailable</h3>
-              <p className="text-sm text-foreground-400 max-w-sm mx-auto mb-4">
-                Google Maps is not yet configured. The couple can enable interactive mapping to show all wedding locations in one view.
-              </p>
-              {mapCentre && (
-                <a
-                  href={`https://www.google.com/maps/search/${encodeURIComponent(mapCentre.name)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-secondary-200 text-sm font-label text-foreground-600 hover:bg-secondary-50 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <i className="ri-external-link-line" /> View area on Google Maps
-                </a>
-              )}
-            </div>
-          </div>
-        )}
+        <GuestMap places={filteredPlaces} large />
       </div>
 
       {/* ── Place List (accessible alternative) ── */}
@@ -227,7 +182,7 @@ export default function GuestTravelMapPage() {
             <div className="w-12 h-12 mx-auto flex items-center justify-center rounded-full bg-secondary-100 text-secondary-400 mb-3">
               <i className="ri-map-pin-line text-xl" />
             </div>
-            <p className="text-xs text-foreground-400">No locations match the selected filter.</p>
+            <p className="text-xs text-foreground-400">{allPlaces.length ? 'No locations match the selected filter.' : 'No locations have been shared yet.'}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -262,9 +217,9 @@ export default function GuestTravelMapPage() {
                     )}
                   </div>
                   <div className="flex items-center gap-2 mt-3 pt-3 border-t border-secondary-100">
-                    {isGoogleMapsConfigured && address && (
+                    {destination(place) && (
                       <a
-                        href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`}
+                        href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination(place))}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
@@ -400,11 +355,9 @@ export default function GuestTravelMapPage() {
                     <i className="ri-phone-line" /> {selectedPlace.telephone}
                   </a>
                 )}
-                {selectedPlace.address_line_1 && (
+                {destination(selectedPlace) && (
                   <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-                      [selectedPlace.address_line_1, selectedPlace.city, selectedPlace.postcode, selectedPlace.country].filter(Boolean).join(', ')
-                    )}`}
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination(selectedPlace))}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-label bg-primary-500 text-white hover:bg-primary-600 transition-colors cursor-pointer whitespace-nowrap"
