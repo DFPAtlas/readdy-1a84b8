@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import GuestMap from '@/components/feature/GuestMap';
+import { guestVenues } from '@/lib/guestMap';
 import { useGuestPortal } from '@/hooks/useGuestPortal';
 
 function formatDateGB(dateStr: string): string {
@@ -18,7 +20,7 @@ export default function GuestTravelPage() {
   const wedding = data?.wedding;
   const settings = data?.portal_settings;
   const places = useMemo(() => data?.localPlaces || [], [data?.localPlaces]);
-  const venues = useMemo(() => data?.weddingVenues || [], [data?.weddingVenues]);
+  const venues = useMemo(() => guestVenues(data), [data]);
   const plans = useMemo(() => data?.travelPlans || [], [data?.travelPlans]);
   const travelUpdates = useMemo(() => data?.travelUpdates || [], [data?.travelUpdates]);
   const shuttles = data?.shuttles || [];
@@ -33,20 +35,7 @@ export default function GuestTravelPage() {
 
   const latestTravelUpdate = useMemo(() => travelUpdates[0], [travelUpdates]);
 
-  // Map centre
-  const mapCentre = useMemo(() => {
-    const withCoords = places.find((p) => p.latitude && p.longitude);
-    if (withCoords && withCoords.latitude && withCoords.longitude) {
-      return { lat: withCoords.latitude, lng: withCoords.longitude, name: withCoords.name };
-    }
-    if (venues.length > 0) return { name: venues[0].name };
-    return null;
-  }, [places, venues]);
 
-  const mapsApiKey = import.meta.env.VITE_PUBLIC_GOOGLE_MAPS_KEY || '';
-  const mapEmbedUrl = mapsApiKey && mapCentre
-    ? `https://www.google.com/maps/embed/v1/place?key=${mapsApiKey}&q=${encodeURIComponent(mapCentre.name)}&zoom=13`
-    : '';
 
   if (loading) {
     return (
@@ -206,44 +195,11 @@ export default function GuestTravelPage() {
             Wedding Map
           </h2>
           <Link to={`${basePath}/travel/map`} className="text-xs font-label text-primary-600 hover:text-primary-700 cursor-pointer whitespace-nowrap">
-            Interactive map <i className="ri-arrow-right-line text-[10px]" />
+            View locations <i className="ri-arrow-right-line text-[10px]" />
           </Link>
         </div>
 
-        {mapEmbedUrl ? (
-          <div className="rounded-xl overflow-hidden border border-secondary-200/70 h-[320px] md:h-[400px] bg-background-50">
-            <iframe
-              src={mapEmbedUrl}
-              width="100%"
-              height="100%"
-              style={{ border: 0 }}
-              allowFullScreen
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              title="Wedding location map"
-            />
-          </div>
-        ) : (
-          <div className="rounded-xl border border-secondary-200/70 border-dashed h-[320px] md:h-[400px] bg-secondary-50/50 flex items-center justify-center">
-            <div className="text-center px-4">
-              <div className="w-16 h-16 mx-auto flex items-center justify-center rounded-full bg-secondary-100 text-secondary-400 mb-4">
-                <i className="ri-map-pin-2-line text-2xl" />
-              </div>
-              <h3 className="font-label text-sm font-semibold text-foreground-600 mb-1">Interactive mapping requires Google Maps configuration</h3>
-              <p className="text-[11px] text-foreground-400 max-w-xs mx-auto">All venues, hotels and local places will appear here once the couple configures Google Maps.</p>
-              {mapCentre && (
-                <a
-                  href={`https://www.google.com/maps/search/${encodeURIComponent(mapCentre.name)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 mt-3 text-xs text-primary-600 hover:text-primary-700 font-label cursor-pointer whitespace-nowrap"
-                >
-                  <i className="ri-external-link-line" /> View on Google Maps
-                </a>
-              )}
-            </div>
-          </div>
-        )}
+        <GuestMap places={[...venues, ...places]} />
       </section>
 
       {/* ── Accommodation Grid ── */}

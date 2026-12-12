@@ -350,3 +350,51 @@ test('a partner can choose a wedding and switch to a read-only viewer dashboard'
   await page.reload();
   await expect(manage).toBeVisible();
 });
+
+test('guest travel and map show a useful empty state and directions for shared event venues', async ({ page }) => {
+  test.setTimeout(60_000);
+  await mockAccount(page);
+  let shareVenue = false;
+  await page.route('**/functions/v1/guest-portal-loader', route => route.fulfill({ json: {
+    ...guestData, data: { ...guestData.data,
+      features: { travel: true },
+      portal_settings: { ...guestData.data.portal_settings, show_travel: true },
+      events: shareVenue ? [{ id: 'ceremony', name: 'Ceremony', event_type: 'ceremony',
+        status: 'active', venue: { id: 'venue', name: 'Rose & Ivy', city: 'St Albans' } }] : [],
+    },
+  } }));
+  const travel = '/guest/' + guestSecret + '/travel';
+  for (const path of [travel, travel + '/map']) {
+    await page.goto(path);
+    await expect(page.getByText('Location to be confirmed', { exact: true })).toBeVisible();
+    await expect(page.locator('iframe[title="Wedding location map"]')).toHaveCount(0);
+    await expect(page.getByText(/Google Maps configuration|Google Maps is not yet configured/)).toHaveCount(0);
+  }
+  shareVenue = true;
+  for (const path of [travel, travel + '/map']) {
+    await page.goto(path);
+    await expect(page.getByRole('link', { name: /Open in Google Maps/ })).toHaveAttribute('href',
+      'https://www.google.com/maps/search/?api=1&query=Rose%20%26%20Ivy%2C%20St%20Albans');
+  }
+  await expect(page.getByRole('link', { name: /Directions/ }).first()).toHaveAttribute('href', /destination=Rose%20%26%20Ivy/);
+});
+
+test('first RSVP sends a single final response and displays confirmation with a simulated endpoint', async ({ page }) => {
+  await openGuestRsvp(page);
+  const sent: unknown[] = [];
+  await page.route('**/functions/v1/submit-rsvp', async route => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ json: { success: true, is_update: false } });
+  });
+  await page.getByRole('button', { name: /Attendance/ }).click();
+  await page.getByRole('button', { name: /Regretfully decline/ }).click();
+  await page.getByRole('button', { name: /Review/ }).click();
+  await page.getByRole('button', { name: /Submit RSVP/ }).click();
+  await expect(page.getByRole('heading', { name: /your RSVP has been received/i })).toBeVisible();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({
+    save_draft: false,
+    idempotency_key: expect.any(String),
+    guest_responses: { [guestData.data.recipients[0].guest_id]: { response_status: 'not_attending' } },
+  });
+});
