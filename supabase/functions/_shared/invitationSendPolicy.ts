@@ -11,7 +11,7 @@ export function invitationTargetIds(action: unknown, invitationId: unknown, invi
     return Array.isArray(invitationIds) && invitationIds.every(isInvitationId) ? invitationIds : [];
   }
 
-  if (action === "send_individual" || action === "resend" || action === "generate_token") {
+  if (action === "check_delivery" || action === "send_individual" || action === "resend" || action === "generate_token") {
     return isInvitationId(invitationId) ? [invitationId] : [];
   }
 

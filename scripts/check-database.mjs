@@ -245,6 +245,30 @@ create function auth.role() returns text language sql stable as $$ select coales
     1,
     "Provider retries record a delivery event once",
   );
+  // Direct sends do not have a matching send_log row.
+  const invitationId = firstSend.invitation_id;
+  const delivery = async () => (await db.query(
+    "select delivery_status from public.invitations where id=$1", [invitationId],
+  )).rows[0].delivery_status;
+  const apply = (event, email, type) => db.query(
+    "select public.apply_email_delivery_event($1,$2,$3,$3)", [event, email, type],
+  );
+  await db.query("update public.invitations set status='sent', delivery_status='pending', resend_email_id='direct-1' where id=$1", [invitationId]);
+  await apply('old-design', 'fixture-email', 'email.delivered');
+  await apply('unrelated', 'other-message', 'email.delivered');
+  assert.equal(await delivery(), 'pending');
+  await apply('direct-delivery', 'direct-1', 'email.delivered');
+  await apply('direct-delivery', 'direct-1', 'email.delivered');
+  assert.equal(await delivery(), 'delivered');
+  await db.query("update public.invitations set delivery_status='pending', resend_email_id='direct-2' where id=$1", [invitationId]);
+  await apply('late', 'direct-1', 'email.bounced');
+  assert.equal(await delivery(), 'pending');
+  await apply('bounce', 'direct-2', 'email.bounced');
+  await apply('late-delivery', 'direct-2', 'email.delivered');
+  assert.equal(await delivery(), 'bounced');
+  await apply('complaint', 'direct-2', 'email.complained');
+  await apply('late-bounce', 'direct-2', 'email.bounced');
+  assert.equal(await delivery(), 'complained');
   await db.exec(
     `reset role; select set_config('request.jwt.claim.role','',false)`,
   );
