@@ -212,16 +212,6 @@ secureServe(async (req: Request) => {
     await supabase.from("guest_portal_activity").insert({
       wedding_id: accessToken.wedding_id,
       invitation_id: accessToken.invitation_id,
-      session_id: createdSession.id,
-      actor_type: "guest",
-      event_type: "session_created",
-      summary: "Guest portal session created",
-      metadata: { fingerprint },
-    });
-
-    await supabase.from("guest_portal_activity").insert({
-      wedding_id: accessToken.wedding_id,
-      invitation_id: accessToken.invitation_id,
       access_token_id: accessToken.id,
       actor_type: "guest",
       event_type: "session_created",

@@ -81,8 +81,8 @@ export default function CookieNoticePage() {
                       <td className="py-2 text-foreground-500">No fixed expiry — kept until you clear site data or we publish a new version of this notice</td>
                     </tr>
                     <tr>
-                      <td className="py-2 pr-4 text-foreground-700">vowora.activeWeddingId</td>
-                      <td className="py-2 pr-4 text-foreground-600">Remembers which wedding workspace you last had open</td>
+                      <td className="py-2 pr-4 text-foreground-700">vowora.activeWeddingId:&lt;account ID&gt;</td>
+                      <td className="py-2 pr-4 text-foreground-600">Remembers the last wedding workspace for each account</td>
                       <td className="py-2 text-foreground-500">Until you switch workspace or clear site data</td>
                     </tr>
                   </tbody>

@@ -1,17 +1,31 @@
 import { test, expect, type Page } from '@playwright/test';
 
 const id = '10000000-0000-4000-8000-000000000001';
-const token = () => [btoa(JSON.stringify({alg:'HS256',typ:'JWT'})), btoa(JSON.stringify({sub:id,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600})), 'test-signature'].join('.');
-async function mockAccount(page: Page, completed = false, workspace = false, accessPlan: 'free' | 'essential' | 'complete' | 'luxury' = 'complete', role: 'owner' | 'planner' = 'owner') {
+const token = (id: string) => [btoa(JSON.stringify({alg:'HS256',typ:'JWT'})), btoa(JSON.stringify({sub:id,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600})), 'test-signature'].join('.');
+async function mockAccount(page: Page, completed = false, workspace = false, accessPlan: 'free' | 'essential' | 'complete' | 'luxury' = 'complete', role: 'owner' | 'planner' = 'owner', account = {
+  id,
+  weddings: [{ id: '20000000-0000-4000-8000-000000000001', title: 'Alex & Sam' }],
+}) {
+  const { id } = account;
   const user = {id,aud:'authenticated',role:'authenticated',email:'fixture@example.com',email_confirmed_at:new Date().toISOString(),user_metadata:{selected_plan:'complete'},app_metadata:{provider:'email'},created_at:new Date().toISOString()};
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.hostname === 'example.supabase.co') {
       let body: unknown = [];
       if (url.pathname.includes('/auth/v1/user')) body = user;
-      if (url.pathname.includes('/auth/v1/token') || url.pathname.includes('/auth/v1/verify')) body = {access_token:token(),refresh_token:'fixture-refresh',token_type:'bearer',expires_in:3600,user};
+      if (url.pathname.includes('/auth/v1/token') || url.pathname.includes('/auth/v1/verify')) body = {access_token:token(id),refresh_token:'fixture-refresh',token_type:'bearer',expires_in:3600,user};
       if (url.pathname.includes('/rest/v1/profiles')) body = [{id,email:user.email,onboarding_completed:completed}];
-      if (url.pathname.includes('/rest/v1/wedding_members') && workspace) body = [{id:'member',wedding_id:'20000000-0000-4000-8000-000000000001',user_id:id,role,status:'active',weddings:{id:'20000000-0000-4000-8000-000000000001',title:'Alex & Sam',partner_one_name:'Alex',partner_two_name:'Sam',slug:'alex-sam',status:'active',timezone:'Europe/London'}}];
+      if (url.pathname.includes('/rest/v1/wedding_members') && workspace) {
+        const memberUser = url.searchParams.get('user_id');
+        const weddingFilter = url.searchParams.get('wedding_id');
+        const memberships = memberUser === `eq.${id}` ? account.weddings
+          .filter(wedding => !weddingFilter || weddingFilter === `eq.${wedding.id}`)
+          .map(wedding => ({
+            id: `member-${wedding.id}`, wedding_id: wedding.id, user_id: id, role, status: 'active',
+            weddings: { ...wedding, partner_one_name: 'Alex', partner_two_name: 'Sam', slug: 'alex-sam', status: 'active', timezone: 'Europe/London' },
+          })) : [];
+        body = weddingFilter ? memberships[0] ?? null : memberships;
+      }
       if (url.pathname.includes('/rest/v1/rpc/get_wedding_entitlements')) body = {
         planKey: accessPlan, accessUntil: accessPlan === 'free' ? null : new Date(Date.now()+86400000).toISOString(),
         features: { invitations: accessPlan !== 'free', communications: accessPlan !== 'free', travel: accessPlan !== 'free', gallery: accessPlan !== 'free', planning: ['complete','luxury'].includes(accessPlan), suppliers: ['complete','luxury'].includes(accessPlan), budget: ['complete','luxury'].includes(accessPlan), seating: ['complete','luxury'].includes(accessPlan), weddingDay: accessPlan === 'luxury' },
@@ -32,6 +46,58 @@ async function signIn(page: Page) {
  await page.locator('input[name="password"]').fill('fixture-password');
  await page.getByRole('button',{name:'Log in',exact:true}).click();
 }
+test('wedding selection persists through refresh and login on a shared browser', async ({ page }) => {
+  test.setTimeout(60_000);
+  const firstAccount = {
+    id,
+    weddings: [
+      { id: '20000000-0000-4000-8000-000000000001', title: 'First account first wedding' },
+      { id: '20000000-0000-4000-8000-000000000002', title: 'First account second wedding' },
+    ],
+  };
+  const secondAccount = {
+    id: '10000000-0000-4000-8000-000000000002',
+    weddings: [
+      { id: '20000000-0000-4000-8000-000000000003', title: 'Second account first wedding' },
+      { id: '20000000-0000-4000-8000-000000000004', title: 'Second account second wedding' },
+    ],
+  };
+  const logout = async () => {
+    await page.getByTitle('Account', { exact: true }).click();
+    await page.getByRole('button', { name: 'Log out', exact: true }).click();
+    await expect(page).toHaveURL(/\/login(?:\?|$)/);
+  };
+  const signInAs = async (account: typeof firstAccount) => {
+    await page.unroute('**/*');
+    await mockAccount(page, true, true, 'complete', 'owner', account);
+    await signIn(page);
+    await expect(page).toHaveURL(/\/app\/dashboard$/);
+  };
+
+  await signInAs(firstAccount);
+  await page.getByRole('button', { name: 'Select a wedding', exact: true }).click();
+  await page.getByRole('button', { name: /First account second wedding/ }).click();
+  await expect(page.getByRole('button', { name: 'Current wedding: First account second wedding' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Current wedding: First account second wedding' })).toBeVisible();
+  await logout();
+
+  await signInAs(secondAccount);
+  await page.getByRole('button', { name: 'Select a wedding', exact: true }).click();
+  await expect(page.getByRole('button', { name: /First account .* wedding/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /Second account first wedding/ }).click();
+  await expect(page.getByRole('button', { name: 'Current wedding: Second account first wedding' })).toBeVisible();
+  await logout();
+
+  await signInAs(firstAccount);
+  await expect(page.getByRole('button', { name: 'Current wedding: First account second wedding' })).toBeVisible();
+  await page.goto('/app/tasks');
+  await page.getByRole('button', { name: 'Current wedding: First account second wedding' }).click();
+  await page.getByRole('button', { name: /First account first wedding/ }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard$/);
+  await expect(page.getByRole('button', { name: 'Current wedding: First account first wedding' })).toBeVisible();
+});
+
 test('unfinished customer saves setup without a dashboard redirect',async({page})=>{
  await mockAccount(page);
  await signIn(page);

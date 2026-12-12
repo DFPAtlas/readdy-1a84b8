@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useState, useLayoutEffect, useCallback, useRef, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthProvider';
 import { isDemoMode, DEMO_CONFIG } from '@/demo/demoConfig';
@@ -48,9 +48,9 @@ export interface ActiveWeddingContextValue {
   weddingState: ActiveWeddingState;
   loading: boolean;
   error: string | null;
-  selectWedding: (weddingId: string) => Promise<void>;
+  selectWedding: (weddingId: string) => Promise<boolean>;
   refetch: () => Promise<void>;
-  refreshWeddings: () => Promise<void>;
+  refreshWeddings: (preferredWeddingId?: string) => Promise<void>;
   clearActiveWedding: () => void;
 }
 
@@ -127,9 +127,9 @@ export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const mountedRef = useRef(true);
-  const sessionGeneration = useRef(0);
-  const sessionKey = JSON.stringify([user?.id, isDemoSession]);
+  const userId = user?.id;
+  const sessionKey = JSON.stringify([userId, isDemoSession, authLoading]);
+  const sessionRef = useRef<{ key: string; request: number } | null>(null);
   const [stateSessionKey, setStateSessionKey] = useState(sessionKey);
 
   // Reset before rendering consumers, while preserving their sign-in and routing state.
@@ -145,9 +145,10 @@ export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
 
   // ── Fetch memberships + weddings ──
 
-  const fetchWeddings = useCallback(async () => {
-    if (!user?.id) return;
-    const generation = sessionGeneration.current;
+  const fetchWeddings = useCallback(async (preferredWeddingId?: string) => {
+    const session = sessionRef.current;
+    if (!userId || isDemoSession || authLoading || session?.key !== sessionKey) return;
+    const request = ++session.request;
 
     setLoading(true);
     setError(null);
@@ -179,13 +180,14 @@ export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
             status
           )
         `)
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .eq('status', 'active');
 
-      if (!mountedRef.current || generation !== sessionGeneration.current) return;
+      if (sessionRef.current !== session || request !== session.request) return;
 
       if (queryErr) {
         if (queryErr.code === '42P01') {
+          clearActiveWedding(userId);
           setWeddings([]);
           setActiveWedding(null);
           setActiveMembership(null);
@@ -196,7 +198,9 @@ export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
         throw queryErr;
       }
 
-      const rows = (data || []) as unknown as MembershipRow[];
+      const rows = ((data || []) as unknown as MembershipRow[]).filter(
+        (row) => row.user_id === userId && row.status === 'active' && row.weddings?.id === row.wedding_id,
+      );
 
       const accessible: AccessibleWedding[] = [];
       for (const m of rows) {
@@ -219,122 +223,119 @@ export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
 
       setWeddings(accessible);
 
-      if (accessible.length === 0) {
+      const storedId = readActiveWeddingId(userId);
+      const preferred = accessible.find((w) => w.id === preferredWeddingId);
+      const selected = preferred ?? (accessible.length === 1 ? accessible[0] : accessible.find((w) => w.id === storedId));
+      const membership = selected && rows.find((row) => row.wedding_id === selected.id);
+
+      if (selected && membership) {
+        setActiveWedding(selected);
+        setActiveMembership(rowToMembership(membership));
+        setActiveWeddingId(userId, selected.id);
+        setWeddingState('ready');
+      } else {
+        clearActiveWedding(userId);
         setActiveWedding(null);
         setActiveMembership(null);
         setWeddingState('no_wedding');
-      } else if (accessible.length === 1) {
-        const only = accessible[0];
-        setActiveWedding(only);
-        setActiveMembership(rowToMembership(rows[0]));
-        localStorage.setItem(STORAGE_KEY, only.id);
-        setWeddingState('ready');
-      } else {
-        const storedId = localStorage.getItem(STORAGE_KEY);
-        const matched = storedId ? accessible.find((w) => w.id === storedId) : null;
-
-        if (matched) {
-          const matchedRow = rows.find((m) => m.wedding_id === matched.id);
-          setActiveWedding(matched);
-          setActiveMembership(matchedRow ? rowToMembership(matchedRow) : null);
-          setWeddingState('ready');
-        } else {
-          localStorage.removeItem(STORAGE_KEY);
-          setActiveWedding(null);
-          setActiveMembership(null);
-          setWeddingState('no_wedding');
-        }
       }
     } catch (err: unknown) {
-      if (!mountedRef.current || generation !== sessionGeneration.current) return;
+      if (sessionRef.current !== session || request !== session.request) return;
+      setWeddings([]);
+      setActiveWedding(null);
+      setActiveMembership(null);
       setError(err instanceof Error ? err.message : 'Failed to load wedding memberships');
       setWeddingState('error');
     } finally {
-      if (mountedRef.current && generation === sessionGeneration.current) setLoading(false);
+      if (sessionRef.current === session && request === session.request) setLoading(false);
     }
-  }, [user?.id]);
+  }, [authLoading, isDemoSession, sessionKey, userId]);
 
   // ── Initial load ──
 
-  useEffect(() => {
-    mountedRef.current = true;
-
+  useLayoutEffect(() => {
     if (authLoading) return;
 
-    if (isDemoSession) {
+    if (isDemoSession || !userId) {
       setLoading(false);
-      setWeddingState('ready');
+      setWeddingState(isDemoSession ? 'ready' : 'no_wedding');
       return;
     }
 
-    if (!user?.id) {
-      setLoading(false);
-      setWeddingState('no_wedding');
-      return;
-    }
-
-    fetchWeddings();
+    sessionRef.current = { key: sessionKey, request: 0 };
+    void fetchWeddings();
 
     return () => {
-      mountedRef.current = false;
-      sessionGeneration.current += 1;
+      sessionRef.current = null;
     };
-  }, [authLoading, user?.id, isDemoSession, fetchWeddings]);
+  }, [authLoading, isDemoSession, sessionKey, userId, fetchWeddings]);
 
   // ── Select wedding ──
 
   const selectWedding = useCallback(async (weddingId: string) => {
-    const generation = sessionGeneration.current;
+    const session = sessionRef.current;
+    if (!userId || session?.key !== sessionKey) return false;
     const matched = weddings.find((w) => w.id === weddingId);
     if (!matched) {
       setError('You do not have access to this wedding.');
-      setWeddingState('access_denied');
-      return;
+      return false;
     }
+    const request = ++session.request;
 
     try {
       const { data, error: queryErr } = await supabase
         .from('wedding_members')
         .select('id, wedding_id, user_id, role, status, invited_by, invited_email, accepted_at, created_at, updated_at')
         .eq('wedding_id', weddingId)
-        .eq('user_id', user!.id)
+        .eq('user_id', userId)
         .eq('status', 'active')
         .maybeSingle();
 
-      if (!mountedRef.current || generation !== sessionGeneration.current) return;
+      if (sessionRef.current !== session || request !== session.request) return false;
+      if (queryErr) throw queryErr;
 
-      if (queryErr || !data) {
-        localStorage.removeItem(STORAGE_KEY);
+      const membership = data as WeddingMembership | null;
+      if (membership?.user_id !== userId || membership.wedding_id !== weddingId || membership.status !== 'active') {
+        if (readActiveWeddingId(userId) === weddingId) clearActiveWedding(userId);
         setActiveWedding(null);
         setActiveMembership(null);
         setWeddingState('access_denied');
         setError('You no longer have access to this wedding.');
         setWeddings((prev) => prev.filter((w) => w.id !== weddingId));
-        return;
+        return false;
       }
 
-      const m = data as unknown as WeddingMembership;
-      setActiveWedding(matched);
-      setActiveMembership(m);
-      localStorage.setItem(STORAGE_KEY, weddingId);
+      const selected = { ...matched, role: membership.role, membershipStatus: membership.status };
+      setWeddings((prev) => prev.map((w) => w.id === weddingId ? selected : w));
+      setActiveWedding(selected);
+      setActiveMembership(membership);
+      setActiveWeddingId(userId, weddingId);
       setWeddingState('ready');
       setError(null);
+      return true;
     } catch (err: unknown) {
-      if (!mountedRef.current || generation !== sessionGeneration.current) return;
+      if (sessionRef.current !== session || request !== session.request) return false;
+      setActiveWedding(null);
+      setActiveMembership(null);
+      setWeddingState('error');
       setError(err instanceof Error ? err.message : 'Failed to select wedding');
+      return false;
+    } finally {
+      if (sessionRef.current === session && request === session.request) setLoading(false);
     }
-  }, [weddings, user]);
+  }, [sessionKey, userId, weddings]);
 
-  const refreshWeddings = useCallback(async () => {
-    await fetchWeddings();
-  }, [fetchWeddings]);
-
-  const clearActiveWedding = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY);
+  const clearSelection = useCallback(() => {
+    const session = sessionRef.current;
+    if (!userId || session?.key !== sessionKey) return;
+    session.request += 1;
+    clearActiveWedding(userId);
+    setLoading(false);
+    setError(null);
     setActiveWedding(null);
     setActiveMembership(null);
     setWeddingState('no_wedding');
-  }, []);
+  }, [sessionKey, userId]);
 
   // ── Derived values ──
 
@@ -357,9 +358,9 @@ export function ActiveWeddingProvider({ children }: { children: ReactNode }) {
     loading,
     error,
     selectWedding,
-    refetch: refreshWeddings,
-    refreshWeddings,
-    clearActiveWedding,
+    refetch: fetchWeddings,
+    refreshWeddings: fetchWeddings,
+    clearActiveWedding: clearSelection,
   };
 
   return (
@@ -400,7 +401,7 @@ export function useActiveWedding(): ActiveWeddingContextValue {
         weddingState: 'ready',
         loading: false,
         error: null,
-        selectWedding: async () => {},
+        selectWedding: async () => false,
         refetch: async () => {},
         refreshWeddings: async () => {},
         clearActiveWedding: () => {},
@@ -413,10 +414,28 @@ export function useActiveWedding(): ActiveWeddingContextValue {
 
 // ── Standalone helpers ──
 
-export function setActiveWeddingId(id: string): void {
-  localStorage.setItem(STORAGE_KEY, id);
+function readActiveWeddingId(userId: string): string | null {
+  try {
+    // A legacy browser-wide preference has no account identity to validate.
+    localStorage.removeItem(STORAGE_KEY);
+    return localStorage.getItem(`${STORAGE_KEY}:${userId}`);
+  } catch {
+    return null;
+  }
 }
 
-export function clearActiveWedding(): void {
-  localStorage.removeItem(STORAGE_KEY);
+function setActiveWeddingId(userId: string, id: string): void {
+  try {
+    localStorage.setItem(`${STORAGE_KEY}:${userId}`, id);
+  } catch {
+    // A blocked preference store must not prevent an in-memory selection.
+  }
+}
+
+function clearActiveWedding(userId: string): void {
+  try {
+    localStorage.removeItem(`${STORAGE_KEY}:${userId}`);
+  } catch {
+    // The in-memory selection still clears.
+  }
 }

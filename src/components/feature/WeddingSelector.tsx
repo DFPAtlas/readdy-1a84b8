@@ -70,7 +70,7 @@ export default function WeddingSelector() {
                   key={w.id}
                   onClick={async () => {
                     setOpen(false);
-                    if (!isActive) await selectWedding(w.id);
+                    if (!isActive && await selectWedding(w.id)) navigate('/app/dashboard', { replace: true });
                   }}
                   disabled={isActive}
                   className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors cursor-pointer ${
