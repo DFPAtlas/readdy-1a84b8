@@ -7,6 +7,7 @@ test('public invitation preview keeps responses local and preserves a guest sess
     await route.fulfill({ json: { valid: false } });
   });
   await page.goto('/');
+  await page.getByRole('button', { name: 'Reject all', exact: true }).click();
   await page.evaluate(() => sessionStorage.setItem('vowora_guest_session', 'existing-guest'));
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'View Demo' }).click();
   await expect(page.getByText(/Sample invitation ·/)).toBeVisible();
