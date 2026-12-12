@@ -2,7 +2,10 @@ import { test, expect, type Page } from '@playwright/test';
 
 const id = '10000000-0000-4000-8000-000000000001';
 const token = (id: string) => [btoa(JSON.stringify({alg:'HS256',typ:'JWT'})), btoa(JSON.stringify({sub:id,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600})), 'test-signature'].join('.');
-async function mockAccount(page: Page, completed = false, workspace = false, accessPlan: 'free' | 'essential' | 'complete' | 'luxury' = 'complete', role: 'owner' | 'planner' = 'owner', account = {
+async function mockAccount(page: Page, completed = false, workspace = false, accessPlan: 'free' | 'essential' | 'complete' | 'luxury' = 'complete', role: 'owner' | 'planner' = 'owner', account: {
+  id: string;
+  weddings: { id: string; title: string; role?: 'partner' | 'viewer' }[];
+} = {
   id,
   weddings: [{ id: '20000000-0000-4000-8000-000000000001', title: 'Alex & Sam' }],
 }) {
@@ -21,7 +24,7 @@ async function mockAccount(page: Page, completed = false, workspace = false, acc
         const memberships = memberUser === `eq.${id}` ? account.weddings
           .filter(wedding => !weddingFilter || weddingFilter === `eq.${wedding.id}`)
           .map(wedding => ({
-            id: `member-${wedding.id}`, wedding_id: wedding.id, user_id: id, role, status: 'active',
+            id: `member-${wedding.id}`, wedding_id: wedding.id, user_id: id, role: wedding.role ?? role, status: 'active',
             weddings: { ...wedding, partner_one_name: 'Alex', partner_two_name: 'Sam', slug: 'alex-sam', status: 'active', timezone: 'Europe/London' },
           })) : [];
         body = weddingFilter ? memberships[0] ?? null : memberships;
@@ -305,4 +308,45 @@ test('An expired paid snapshot cannot open a paid page even before a webhook',as
  await page.route('**/rest/v1/rpc/get_wedding_entitlements',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({planKey:'complete',accessUntil:new Date(Date.now()-1000).toISOString(),features:{budget:true},usage:{}})}));
  await page.goto('/app/budget');
  await expect(page.getByRole('heading',{name:'Upgrade to unlock this feature'})).toBeVisible();
+});
+
+test('a partner can choose a wedding and switch to a read-only viewer dashboard', async ({ page }) => {
+  test.setTimeout(90_000);
+  await mockAccount(page, false, true, 'luxury', 'owner', {
+    id,
+    weddings: [
+      { id: '20000000-0000-4000-8000-000000000001', title: 'Wedding A', role: 'partner' },
+      { id: '20000000-0000-4000-8000-000000000002', title: 'Wedding B', role: 'viewer' },
+    ],
+  });
+  await signIn(page);
+  await expect(page.getByRole('heading', { name: 'Choose a wedding' })).toBeVisible();
+  await expect(page.getByText('Create your first wedding workspace')).toHaveCount(0);
+  await page.getByLabel('Wedding and role').selectOption({ label: 'Wedding A · Partner' });
+  await page.getByRole('button', { name: 'Open dashboard' }).click();
+  const manage = page.getByRole('button', { name: /Manage guests/ });
+  await expect(manage).toBeVisible();
+  await page.getByRole('button', { name: 'Current wedding: Wedding A' }).click();
+  await page.getByRole('button', { name: /Wedding B Viewer/ }).click();
+  const viewer = page.getByText('Viewer · Read only', { exact: true });
+  await expect(viewer).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Wedding B' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Manage guests|Edit wedding details|Send invitations|Create design/ })).toHaveCount(0);
+  await page.reload();
+  await expect(viewer).toBeVisible();
+  await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'App navigation' });
+  await expect(nav).toBeVisible();
+  await expect(nav.locator('a[href^="/app/guests"], a[href^="/app/invitations"], a[href="/app/exports"]')).toHaveCount(0);
+  for (const path of ['guests', 'guests/new', 'guests/import', 'guests/export', 'invitations', 'wedding', 'exports']) {
+    await page.goto('/app/' + path);
+    await expect(viewer).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/dashboard$/);
+    await expect(page.getByRole('button', { name: /Add guest|Import|Export/ })).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: 'Current wedding: Wedding B' }).click();
+  await page.getByRole('button', { name: /Wedding A Partner/ }).click();
+  await expect(manage).toBeVisible();
+  await page.reload();
+  await expect(manage).toBeVisible();
 });
