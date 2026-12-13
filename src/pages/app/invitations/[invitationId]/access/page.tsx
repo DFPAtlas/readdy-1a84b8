@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import AppShell from '@/components/feature/AppShell';
 import { supabase } from '@/lib/supabase';
@@ -9,6 +9,13 @@ import type { Invitation } from '@/types/invitation';
 import { DELIVERY_STATUS_BADGE, DELIVERY_STATUS_LABELS } from '@/types/invitation';
 
 export default function InvitationAccessPage() {
+  const { invitationId } = useParams();
+  const { weddingId } = useActiveWedding();
+  // Never carry a private URL or an in-flight copy across invitations.
+  return <InvitationAccess key={JSON.stringify([weddingId, invitationId])} />;
+}
+
+function InvitationAccess() {
   const { invitationId } = useParams();
   const navigate = useNavigate();
   const { weddingId } = useActiveWedding();
@@ -24,6 +31,27 @@ export default function InvitationAccessPage() {
   const [showRotateConfirm, setShowRotateConfirm] = useState(false);
   const [showSendConfirm, setShowSendConfirm] = useState(false);
   const [storedLink, setStoredLink] = useState('');
+  const [copying, setCopying] = useState(false);
+  const [manualCopy, setManualCopy] = useState(false);
+  const copyPending = useRef(false);
+  const mounted = useRef(false);
+  const resetTimer = useRef<number | undefined>(undefined);
+  const busy = generating || revoking || sending || copying;
+
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      window.clearTimeout(resetTimer.current);
+    };
+  }, []);
+
+  const clearCopy = () => {
+    window.clearTimeout(resetTimer.current);
+    setCopied(false);
+    setManualCopy(false);
+    setStoredLink('');
+  };
 
   const fetchData = useCallback(async () => {
     if (!invitationId) return;
@@ -55,28 +83,50 @@ export default function InvitationAccessPage() {
   };
 
   const handleCopyLink = async () => {
-    if (!storedLink) {
-      // Try to generate a new link
-      const result = await generateLink();
-      if (!result) {
-        setFeedback({ type: 'error', message: 'No link available. Please generate one first.' });
-        return;
-      }
-      setStoredLink(result.inviteUrl);
-    }
+    if (!invitationId || !weddingId || busy || copyPending.current) return;
+    copyPending.current = true;
+    setCopying(true);
+    window.clearTimeout(resetTimer.current);
+    setCopied(false);
+    setManualCopy(false);
+    setFeedback(null);
+    let link = storedLink;
     try {
-      await navigator.clipboard.writeText(storedLink);
+      if (!link) {
+        const result = await generateLink();
+        if (!mounted.current) return;
+        if (!result?.inviteUrl?.trim()) {
+          setFeedback({ type: 'error', message: 'Could not create a link. Nothing was copied.' });
+          return;
+        }
+        // State updates apply on the next render. Copy the result directly.
+        link = result.inviteUrl;
+        setStoredLink(link);
+      }
+      await navigator.clipboard.writeText(link);
+      if (!mounted.current) return;
       setCopied(true);
       setFeedback({ type: 'success', message: 'Link copied. Anyone with this link can access the invitation.' });
-      setTimeout(() => setCopied(false), 2000);
+      resetTimer.current = window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setFeedback({ type: 'error', message: 'Could not copy. Please copy manually.' });
+      if (!mounted.current) return;
+      setManualCopy(!!link);
+      setFeedback({ type: 'error', message: link
+        ? 'Clipboard unavailable. Retry Copy link or select the private link below and copy it manually.'
+        : 'Could not create a link. Nothing was copied.' });
+    } finally {
+      copyPending.current = false;
+      if (mounted.current) {
+        setCopying(false);
+        if (!storedLink && link) void fetchData();
+      }
     }
   };
 
   const handleRotateLink = async () => {
     if (!invitationId || revoking) return;
     setShowRotateConfirm(false);
+    clearCopy();
     const result = await rotateLink();
     if (result) {
       setStoredLink(result.inviteUrl);
@@ -91,7 +141,7 @@ export default function InvitationAccessPage() {
     if (!accessToken || revoking) return;
     const success = await revokeLink();
     if (success) {
-      setStoredLink('');
+      clearCopy();
       setFeedback({ type: 'success', message: 'Link has been revoked.' });
       fetchData();
     } else {
@@ -104,6 +154,7 @@ export default function InvitationAccessPage() {
     setShowSendConfirm(false);
     const result = await sendInvitation(invitationId);
     if (result.success) {
+      clearCopy();
       setFeedback({ type: 'success', message: result.message || 'Invitation sent!' });
       fetchData();
     } else {
@@ -115,6 +166,7 @@ export default function InvitationAccessPage() {
     if (!invitationId || sending) return;
     const result = await resendInvitation(invitationId);
     if (result.success) {
+      clearCopy();
       setFeedback({ type: 'success', message: 'Invitation resent!' });
       fetchData();
     } else {
@@ -207,12 +259,12 @@ export default function InvitationAccessPage() {
 
               <div className="flex flex-wrap gap-2">
                 {invitation.status === 'ready' && (
-                  <button onClick={() => setShowSendConfirm(true)} disabled={sending} className="btn-primary text-sm py-2 px-4 cursor-pointer whitespace-nowrap disabled:opacity-50">
+                  <button onClick={() => setShowSendConfirm(true)} disabled={busy} className="btn-primary text-sm py-2 px-4 cursor-pointer whitespace-nowrap disabled:opacity-50">
                     {sending ? <><i className="ri-loader-4-line animate-spin mr-1.5" />Sending...</> : <><i className="ri-send-plane-line mr-1.5" />Send by email</>}
                   </button>
                 )}
                 {invitation.status === 'sent' && (
-                  <button onClick={handleResend} disabled={sending} className="btn-outline text-sm cursor-pointer whitespace-nowrap text-accent-600 border-accent-200 disabled:opacity-50">
+                  <button onClick={handleResend} disabled={busy} className="btn-outline text-sm cursor-pointer whitespace-nowrap text-accent-600 border-accent-200 disabled:opacity-50">
                     {sending ? 'Sending...' : <><i className="ri-refresh-line mr-1.5" />Resend</>}
                   </button>
                 )}
@@ -240,15 +292,26 @@ export default function InvitationAccessPage() {
                   </dl>
 
                   <div className="flex flex-wrap gap-2">
+                    {!storedLink && (
+                      <p className="w-full text-xs text-foreground-600">
+                        The original URL cannot be retrieved. Creating another link keeps existing links active.
+                        Use Rotate link to replace them.
+                      </p>
+                    )}
+                    {manualCopy && storedLink && (
+                      <input aria-label="Private invitation link" readOnly value={storedLink}
+                        onFocus={event => event.currentTarget.select()}
+                        className="w-full rounded border p-2 text-sm" />
+                    )}
                     {hasLink && (
-                      <button onClick={handleCopyLink} className="btn-outline text-xs py-2 cursor-pointer whitespace-nowrap">
-                        <i className={`ri-${copied ? 'check' : 'file-copy'}-line mr-1.5`} />{copied ? 'Copied' : 'Copy link'}
+                      <button onClick={handleCopyLink} disabled={busy} className="btn-outline text-xs py-2 cursor-pointer whitespace-nowrap">
+                        <i className={`ri-${copied ? 'check' : 'file-copy'}-line mr-1.5`} />{copying ? 'Copying…' : copied ? 'Copied' : storedLink ? 'Copy link' : 'Create and copy link'}
                       </button>
                     )}
-                    <button onClick={() => setShowRotateConfirm(true)} disabled={revoking} className="btn-outline text-xs py-2 text-amber-600 border-amber-200 hover:bg-amber-50 cursor-pointer whitespace-nowrap">
+                    <button onClick={() => setShowRotateConfirm(true)} disabled={busy} className="btn-outline text-xs py-2 text-amber-600 border-amber-200 hover:bg-amber-50 cursor-pointer whitespace-nowrap">
                       <i className="ri-refresh-line mr-1.5" />Rotate link
                     </button>
-                    <button onClick={handleRevokeLink} disabled={revoking} className="btn-outline text-xs py-2 text-red-500 border-red-200 hover:bg-red-50 cursor-pointer whitespace-nowrap">
+                    <button onClick={handleRevokeLink} disabled={busy} className="btn-outline text-xs py-2 text-red-500 border-red-200 hover:bg-red-50 cursor-pointer whitespace-nowrap">
                       <i className="ri-close-circle-line mr-1.5" />Revoke link
                     </button>
                   </div>
@@ -259,7 +322,7 @@ export default function InvitationAccessPage() {
                   <p className="text-sm text-foreground-500 mb-1">
                     Revoked on {accessToken.revoked_at ? new Date(accessToken.revoked_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
                   </p>
-                  <button onClick={handleGenerateLink} disabled={generating} className="btn-outline text-xs py-2 mt-3 cursor-pointer whitespace-nowrap">
+                  <button onClick={handleGenerateLink} disabled={busy} className="btn-outline text-xs py-2 mt-3 cursor-pointer whitespace-nowrap">
                     <i className="ri-add-line mr-1.5" />Generate new link
                   </button>
                 </div>
@@ -269,7 +332,7 @@ export default function InvitationAccessPage() {
                     <i className="ri-link-unlink text-xl" />
                   </div>
                   <p className="text-sm text-foreground-500 mb-4">No secure access link has been created for this invitation yet.</p>
-                  <button onClick={handleGenerateLink} disabled={generating} className="btn-primary text-sm cursor-pointer whitespace-nowrap">
+                  <button onClick={handleGenerateLink} disabled={busy} className="btn-primary text-sm cursor-pointer whitespace-nowrap">
                     <i className="ri-link mr-1.5" />{generating ? 'Generating...' : 'Generate invitation link'}
                   </button>
                 </div>
@@ -285,7 +348,7 @@ export default function InvitationAccessPage() {
                 <li className="flex items-start gap-2"><i className="ri-arrow-right-s-line text-amber-500 mt-0.5 flex-shrink-0" /> Anyone with the current link can access the invited guest information.</li>
                 <li className="flex items-start gap-2"><i className="ri-arrow-right-s-line text-amber-500 mt-0.5 flex-shrink-0" /> Do not post private invitation links publicly.</li>
                 <li className="flex items-start gap-2"><i className="ri-arrow-right-s-line text-amber-500 mt-0.5 flex-shrink-0" /> Rotating a link immediately invalidates the previous link.</li>
-                <li className="flex items-start gap-2"><i className="ri-arrow-right-s-line text-amber-500 mt-0.5 flex-shrink-0" /> Links are encrypted (hashed) in storage and never exposed in logs.</li>
+                <li className="flex items-start gap-2"><i className="ri-arrow-right-s-line text-amber-500 mt-0.5 flex-shrink-0" /> Only a hash of each link is stored. Save the private link before leaving this page.</li>
                 <li className="flex items-start gap-2"><i className="ri-arrow-right-s-line text-amber-500 mt-0.5 flex-shrink-0" /> For digital delivery, use the Send button above to email the invitation directly.</li>
               </ul>
             </div>
@@ -359,7 +422,7 @@ export default function InvitationAccessPage() {
               </p>
               <div className="flex items-center gap-2 justify-end">
                 <button onClick={() => setShowRotateConfirm(false)} className="btn-ghost text-xs cursor-pointer whitespace-nowrap">Cancel</button>
-                <button onClick={handleRotateLink} className="btn-primary text-xs cursor-pointer whitespace-nowrap bg-amber-500 hover:bg-amber-600">Rotate link</button>
+                <button onClick={handleRotateLink} disabled={busy} className="btn-primary text-xs cursor-pointer whitespace-nowrap bg-amber-500 hover:bg-amber-600">Rotate link</button>
               </div>
             </div>
           </div>
@@ -376,7 +439,7 @@ export default function InvitationAccessPage() {
               </p>
               <div className="flex items-center gap-2 justify-end">
                 <button onClick={() => setShowSendConfirm(false)} className="btn-ghost text-xs cursor-pointer whitespace-nowrap">Cancel</button>
-                <button onClick={handleSendEmail} disabled={sending} className="btn-primary text-xs cursor-pointer whitespace-nowrap disabled:opacity-50">
+                <button onClick={handleSendEmail} disabled={busy} className="btn-primary text-xs cursor-pointer whitespace-nowrap disabled:opacity-50">
                   {sending ? 'Sending...' : 'Send invitation'}
                 </button>
               </div>
