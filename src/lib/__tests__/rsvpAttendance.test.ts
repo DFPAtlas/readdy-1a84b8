@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeRsvpAttendance } from '../../../supabase/functions/_shared/rsvpAttendance.ts';
+import { normalizeRsvpAttendance } from '@/lib/rsvpAttendance';
 
 describe('RSVP event attendance', () => {
   const cleared = {

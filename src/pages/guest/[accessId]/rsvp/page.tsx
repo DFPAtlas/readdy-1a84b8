@@ -1,4 +1,4 @@
-import { normalizeRsvpAttendance } from '../../../../../supabase/functions/_shared/rsvpAttendance.ts';
+import { normalizeRsvpAttendance } from '@/lib/rsvpAttendance';
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { useRsvpNavigationGuard } from '@/hooks/useRsvpNavigationGuard';
