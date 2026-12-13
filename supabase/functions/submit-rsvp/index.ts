@@ -1,3 +1,4 @@
+import { normalizeRsvpAttendance } from "../_shared/rsvpAttendance.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { edgeGuestCorsHeaders, resolveGuestCorsOrigin, sha256Hex, validGuestSessionSecret } from "../_shared/guestAccess.ts";
 import { secureServe } from "../_shared/httpSecurity.ts";
@@ -239,6 +240,12 @@ secureServe(async (req: Request) => {
           { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
+    }
+
+    // Older clients can submit hidden defaults. Use the same values for
+    // event validation, revision snapshots and inserts or amendments.
+    for (const gId of guestIds) {
+      guest_responses[gId] = normalizeRsvpAttendance(guest_responses[gId]);
     }
 
     // ── Validate per-guest data ──
@@ -522,7 +529,14 @@ secureServe(async (req: Request) => {
       }
 
       // ── Sync event responses ──
-      if (rsvp.event_responses && rsvp.event_responses.length > 0) {
+      if (!save_draft && rsvp.response_status === "not_attending") {
+        // A decline can omit the entire event list. Clear prior attendance
+        // only for this recipient, without trusting client-supplied event IDs.
+        const { error } = await supabase.from("rsvp_event_responses")
+          .update({ attendance_status: "not_attending", meal_option_id: null, submission_id: submissionId, updated_at: new Date().toISOString() })
+          .eq("wedding_id", weddingId).eq("invitation_id", invitationId).eq("guest_id", gId);
+        if (error) throw new Error("Failed to clear RSVP event attendance");
+      } else if (rsvp.event_responses && rsvp.event_responses.length > 0) {
         await supabase.from("rsvp_event_responses").delete().eq("guest_id", gId).eq("invitation_id", invitationId);
 
         const eventRows = rsvp.event_responses.map((er) => ({

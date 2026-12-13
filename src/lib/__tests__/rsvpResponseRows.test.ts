@@ -25,10 +25,12 @@ describe('buildResponseRows', () => {
   it('uses the latest response for each guest', () => {
     const [row] = buildResponseRows([guest()], [
       response({ response_status: 'attending', submitted_at: '2026-11-19T10:00:00Z' }),
-      response({ response_status: 'not_attending', ceremony_attending: false, submitted_at: '2026-11-21T10:00:00Z' }),
+      response({ response_status: 'not_attending', evening_attending: true, submitted_at: '2026-11-21T10:00:00Z' }),
     ]);
     expect(row.rsvp_status).toBe('declined');
     expect(row.ceremony).toBe(false);
+    expect(row.reception).toBe(false);
+    expect(row.evening).toBe(false);
     expect(row.submitted_at).toBe('2026-11-21T10:00:00Z');
   });
 

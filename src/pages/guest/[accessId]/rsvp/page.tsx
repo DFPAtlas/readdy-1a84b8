@@ -1,3 +1,4 @@
+import { normalizeRsvpAttendance } from '../../../../../supabase/functions/_shared/rsvpAttendance.ts';
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { useRsvpNavigationGuard } from '@/hooks/useRsvpNavigationGuard';
@@ -247,7 +248,7 @@ function NormalRSVPPage() {
       const payload = {
         session_hash: sessionHash,
         guest_responses: {
-          [currentRecipient.guest_id]: {
+          [currentRecipient.guest_id]: normalizeRsvpAttendance({
             response_status: gf.response_status,
             ceremony_attending: gf.ceremony_attending,
             reception_attending: gf.reception_attending,
@@ -291,7 +292,7 @@ function NormalRSVPPage() {
             custom_answers: customQuestions
               .map((q) => ({ question_key: q.key, question_label: q.label, answer: gf.custom_answers[q.key] || '', answer_type: q.type }))
               .filter((a) => a.answer),
-          },
+          }),
         },
         save_draft: saveDraft,
         idempotency_key: saveDraft ? undefined : crypto.randomUUID(),

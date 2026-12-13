@@ -78,6 +78,7 @@ export function buildResponseRows(guests: LiveGuestRow[], responses: LiveRespons
 
   return guests.map((g) => {
     const r = latest.get(g.id);
+    const status = statusFrom(g.rsvp_status, r);
     return {
       id: g.id,
       full_name: g.full_name || '',
@@ -85,11 +86,11 @@ export function buildResponseRows(guests: LiveGuestRow[], responses: LiveRespons
       preferred_name: g.preferred_name || '',
       email: g.email,
       group: g.connection_group || g.invitation_group || '',
-      rsvp_status: statusFrom(g.rsvp_status, r),
+      rsvp_status: status,
       submitted_at: r ? r.submitted_at || r.updated_at : null,
-      ceremony: !!r?.ceremony_attending,
-      reception: !!r?.reception_attending,
-      evening: !!r?.evening_attending,
+      ceremony: status !== 'declined' && !!r?.ceremony_attending,
+      reception: status !== 'declined' && !!r?.reception_attending,
+      evening: status !== 'declined' && !!r?.evening_attending,
       meal_choice: text(r?.meal_choice) || text(g.meal_choice),
       dietary_requirements: text(r?.dietary_requirements) || text(g.dietary_requirements),
       allergy_notes: text(r?.allergy_notes) || text(g.allergy_notes),
