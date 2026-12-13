@@ -80,6 +80,14 @@ function NormalInvitationsPage() {
         body: { action: 'check_delivery', invitation_id: invitationId },
       });
       if (lookupError) throw lookupError;
+      if (data?.reason === 'tracking_unavailable') {
+        setFeedback({ type: 'error', message: 'Delivery tracking is unavailable for this account. The invitation was sent, but delivery is unconfirmed. No email was resent.' });
+        return;
+      }
+      if (data?.reason === 'retry_later') {
+        setFeedback({ type: 'error', message: 'The email service is temporarily unavailable. Try checking again later. No email was resent.' });
+        return;
+      }
       setFeedback(data?.confirmed
         ? { type: 'success', message: 'Delivery status updated.' }
         : { type: 'error', message: 'No final delivery status confirmed. No email was resent.' });
