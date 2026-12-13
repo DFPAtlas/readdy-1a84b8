@@ -20,3 +20,30 @@ export function directDeliveryEvent(raw: unknown, emailId: string, weddingId: st
       return null;
   }
 }
+
+
+// Only configure a lookup key for a dedicated Vowora Resend account.
+// Never fall back to the sending key or use a shared account's full-access key.
+export async function lookupInvitationDelivery(
+  emailId: string,
+  weddingId: string,
+  lookupKey: string | undefined,
+  request: (url: string, options: RequestInit) => Promise<Response> = fetch,
+) {
+  const key = lookupKey?.trim();
+  if (!key) return { reason: 'tracking_unavailable' } as const;
+  try {
+    const response = await request('https://api.resend.com/emails/' + encodeURIComponent(emailId), {
+      method: 'GET',
+      headers: { Authorization: 'Bearer ' + key },
+      signal: AbortSignal.timeout(8000),
+      redirect: 'error',
+    });
+    if (response.status === 401 || response.status === 403)
+      return { reason: 'tracking_unavailable' } as const;
+    if (!response.ok) return { reason: 'retry_later' } as const;
+    return { event: directDeliveryEvent(await response.json(), emailId, weddingId) } as const;
+  } catch {
+    return { reason: 'retry_later' } as const;
+  }
+}

@@ -1,4 +1,4 @@
-import { directDeliveryEvent } from '../_shared/invitationDelivery.ts';
+import { lookupInvitationDelivery } from '../_shared/invitationDelivery.ts';
 import { requireEntitlement, entitlementErrorResponse } from '../_shared/requireEntitlement.ts';
 import { resolvePublicSiteOrigin } from "../_shared/publicSiteOrigin.ts";
 import { resolveGuestCorsOrigin, sha256Hex } from "../_shared/guestAccess.ts";
@@ -334,15 +334,12 @@ secureServe(async (req: Request) => {
         .select("wedding_id,resend_email_id,delivery_status").eq("id", targetId).eq("status", "sent").maybeSingle();
       if (error || !current?.resend_email_id || current.delivery_status !== "pending")
         return jsonResponse({ error: "No pending invitation" }, 409);
-      if (!resendApiKey) return jsonResponse({ error: "Provider unavailable" }, 503);
       const emailId = current.resend_email_id;
-      const response = await fetch("https://api.resend.com/emails/" + encodeURIComponent(emailId), {
-        headers: { Authorization: "Bearer " + resendApiKey },
-        signal: AbortSignal.timeout(8000),
-        redirect: "error",
-      });
-      if (!response.ok) return jsonResponse({ error: "Delivery lookup unavailable" }, 502);
-      const event = directDeliveryEvent(await response.json(), emailId, current.wedding_id);
+      const lookup = await lookupInvitationDelivery(
+        emailId, current.wedding_id, Deno.env.get("VOWORA_RESEND_LOOKUP_KEY"),
+      );
+      if ('reason' in lookup) return jsonResponse({ confirmed: false, reason: lookup.reason });
+      const { event } = lookup;
       if (!event) return jsonResponse({ confirmed: false });
       const { error: applyError } = await supabase.rpc("apply_email_delivery_event", {
         p_event_id: "lookup:" + emailId + ":" + event,
