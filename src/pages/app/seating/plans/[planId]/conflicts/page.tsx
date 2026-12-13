@@ -11,9 +11,10 @@ export default function SeatingConflictsPage() {
   const navigate = useNavigate();
   const { weddingId, loading: weddingLoading } = useActiveWedding();
 
+  const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [plan, setPlan] = useState<SeatingPlan | null>(null);
-  const [conflicts, setConflicts] = useState<SeatingConflict[]>([]);
+  const [conflicts, setConflicts] = useState<Pick<SeatingConflict, 'id' | 'conflict_type' | 'severity' | 'status' | 'summary' | 'override_reason'>[]>([]);
   const [regenerating, setRegenerating] = useState(false);
   const [filterSeverity, setFilterSeverity] = useState<ConflictSeverity | 'all'>('all');
   const [filterStatus, setFilterStatus] = useState<ConflictStatus | 'all'>('all');
@@ -22,14 +23,25 @@ export default function SeatingConflictsPage() {
   const fetchData = useCallback(async () => {
     if (!weddingId || !planId) return;
     setLoading(true);
+    setLoadError('');
+    setToast(null);
     try {
-      const { data: planData } = await supabase.from('seating_plans').select('*').eq('id', planId).eq('wedding_id', weddingId).maybeSingle();
+      const { data: planData, error: planError } = await supabase.from('seating_plans').select('*').eq('id', planId).eq('wedding_id', weddingId).maybeSingle();
+      if (planError) throw planError;
       if (!planData) { navigate('/app/seating'); return; }
       setPlan(planData as SeatingPlan);
 
-      const { data: conflictsData } = await supabase.from('seating_conflicts').select('*, guest:guest_id(id, full_name), related_guest:related_guest_id(id, full_name), table:seating_table_id(id, name)').eq('seating_plan_id', planId).order('created_at', { ascending: false });
-      setConflicts((conflictsData || []) as SeatingConflict[]);
-    } catch { /* */ } finally { setLoading(false); }
+      // The cards only use conflict columns. related_guest_id has no FK in production.
+      const { data, error, count } = await supabase.from('seating_conflicts')
+        .select('id, conflict_type, severity, status, summary, override_reason', { count: 'exact' })
+        .eq('wedding_id', weddingId).eq('seating_plan_id', planId)
+        .order('created_at', { ascending: false });
+      if (error || !data || count !== data.length) throw new Error('Incomplete conflict list');
+      setConflicts(data);
+      return data.length;
+    } catch {
+      setLoadError('Could not load seating conflicts. Please retry.');
+    } finally { setLoading(false); }
   }, [weddingId, planId, navigate]);
 
   useEffect(() => { if (weddingId && planId) fetchData(); }, [weddingId, planId, fetchData]);
@@ -37,18 +49,18 @@ export default function SeatingConflictsPage() {
   const runAnalysis = async () => {
     if (!weddingId || !planId) return;
     setRegenerating(true);
+    setToast(null);
     try {
-      // Clear old conflicts
-      await supabase.from('seating_conflicts').delete().eq('seating_plan_id', planId);
-
-      // Fetch current assignments + rules for analysis
-      const [{ data: assignments }, { data: tablesData }, { data: seatsData }, { data: rulesData }, { data: guestsData }] = await Promise.all([
-        supabase.from('seating_assignments').select('*, guests!inner(id, full_name, guest_type, rsvp_status, accessibility_needs, household_id, relationship_label)').eq('plan_id', planId),
-        supabase.from('seating_tables').select('*').eq('plan_id', planId),
-        supabase.from('seating_seats').select('*').eq('seating_plan_id', planId),
-        supabase.from('seating_rules').select('*').eq('wedding_id', weddingId).or(`seating_plan_id.eq.${planId}, seating_plan_id.is.null`).eq('status', 'active'),
-        supabase.from('guests').select('id, full_name, guest_type, rsvp_status, accessibility_needs, accessibility_notes, household_id, relationship_label, status').eq('wedding_id', weddingId),
+      const inputs = await Promise.all([
+        supabase.from('seating_assignments').select('*, guests!inner(id, full_name, guest_type, rsvp_status, accessibility_needs, household_id, relationship_label)', { count: 'exact' }).eq('plan_id', planId).eq('wedding_id', weddingId),
+        supabase.from('seating_tables').select('*', { count: 'exact' }).eq('plan_id', planId).eq('wedding_id', weddingId),
+        supabase.from('seating_seats').select('*', { count: 'exact' }).eq('seating_plan_id', planId).eq('wedding_id', weddingId),
+        supabase.from('seating_rules').select('*', { count: 'exact' }).eq('wedding_id', weddingId).or(`seating_plan_id.eq.${planId}, seating_plan_id.is.null`).eq('status', 'active'),
+        supabase.from('guests').select('id, full_name, guest_type, rsvp_status, accessibility_needs, accessibility_notes, household_id, relationship_label, status', { count: 'exact' }).eq('wedding_id', weddingId),
       ]);
+
+      if (inputs.some(({ error, data, count }) => error || !data || count !== data.length)) throw new Error('Analysis inputs unavailable');
+      const [{ data: assignments }, { data: tablesData }, { data: seatsData }, { data: rulesData }, { data: guestsData }] = inputs;
 
       const newConflicts: Array<Record<string, unknown>> = [];
       const tables = (tablesData || []) as unknown as Record<string, unknown>[];
@@ -118,21 +130,36 @@ export default function SeatingConflictsPage() {
         newConflicts.push({ wedding_id: weddingId, seating_plan_id: planId, conflict_type: 'hard_violation', severity: 'critical', seating_rule_id: rule.id, summary: `Hard rule "${rule.name}" may be violated — manual review needed`, status: 'open' });
       });
 
+      // Never erase the last report on a failed input read or replacement insert.
       if (newConflicts.length > 0) {
-        await supabase.from('seating_conflicts').insert(newConflicts);
+        const { error } = await supabase.from('seating_conflicts').insert(newConflicts);
+        if (error) throw error;
       }
-      await supabase.from('seating_activity_log').insert({ wedding_id: weddingId, seating_plan_id: planId, action: 'conflicts_analysed', summary: `Found ${newConflicts.length} conflict(s)` });
-      setToast({ msg: `Analysis complete — ${newConflicts.length} conflict(s) found`, type: 'success' });
-      fetchData();
-    } catch { setToast({ msg: 'Analysis failed', type: 'error' }); }
-    finally { setRegenerating(false); }
+      if (conflicts.length) {
+        const { error } = await supabase.from('seating_conflicts').delete()
+          .eq('wedding_id', weddingId).eq('seating_plan_id', planId)
+          .in('id', conflicts.map(({ id }) => id));
+        if (error) throw error;
+      }
+      const savedCount = await fetchData();
+      if (savedCount === undefined) return;
+      if (savedCount !== newConflicts.length) throw new Error('Conflict count mismatch');
+      await supabase.from('seating_activity_log').insert({ wedding_id: weddingId, seating_plan_id: planId, action: 'conflicts_analysed', summary: `Found ${savedCount} conflict(s)` });
+      setToast({ msg: `Analysis complete — ${savedCount} conflict(s) found`, type: 'success' });
+    } catch {
+      setLoadError('Could not verify the analysis. Reload the saved conflicts before trying again.');
+    } finally { setRegenerating(false); }
   };
 
   const handleResolve = async (id: string, status: ConflictStatus, overrideReason?: string) => {
-    await supabase.from('seating_conflicts').update({ status, override_reason: overrideReason || null, resolved_at: status === 'resolved' || status === 'overridden' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq('id', id);
+    if (!weddingId || !planId) return;
+    const { error } = await supabase.from('seating_conflicts').update({ status, override_reason: overrideReason || null, resolved_at: status === 'resolved' || status === 'overridden' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq('id', id).eq('wedding_id', weddingId).eq('seating_plan_id', planId).select('id').single();
+    if (error) {
+      setToast({ msg: 'Could not update this conflict.', type: 'error' });
+      return;
+    }
     await supabase.from('seating_activity_log').insert({ wedding_id: weddingId, seating_plan_id: planId, action: `conflict_${status}`, summary: `Conflict marked as ${status}` });
-    setToast({ msg: `Conflict ${status}`, type: 'success' });
-    fetchData();
+    if (await fetchData() !== undefined) setToast({ msg: `Conflict ${status}`, type: 'success' });
   };
 
   const filtered = useMemo(() => conflicts.filter((c) => {
@@ -150,6 +177,15 @@ export default function SeatingConflictsPage() {
   }), [conflicts]);
 
   if (weddingLoading || loading) return <AppShell><div className="h-[calc(100vh-80px)] flex items-center justify-center"><i className="ri-loader-4-line animate-spin" /></div></AppShell>;
+
+  if (loadError) return (
+    <AppShell>
+      <div role="alert" className="max-w-5xl mx-auto px-4 py-6">
+        <p>{loadError}</p>
+        <button className="mt-3 underline" onClick={() => void fetchData()}>Retry</button>
+      </div>
+    </AppShell>
+  );
 
   return (
     <AppShell>
@@ -194,13 +230,17 @@ export default function SeatingConflictsPage() {
           </select>
         </div>
 
-        {conflicts.length === 0 ? (
+        {regenerating ? (
+          <p role="status">Checking seating conflicts…</p>
+        ) : conflicts.length === 0 ? (
           <div className="text-center py-16 bg-background-50 rounded-xl border border-secondary-100">
             <i className="ri-check-double-line text-3xl text-emerald-300 mb-3 block" />
             <p className="text-sm text-foreground-500 mb-1">No conflicts detected</p>
             <p className="text-xs text-foreground-400 mb-4">Run an analysis to check for seating issues</p>
             <button onClick={runAnalysis} disabled={regenerating} className="px-4 py-2 bg-primary-500 text-white rounded-lg text-xs font-label cursor-pointer whitespace-nowrap">{regenerating ? 'Analysing...' : 'Run analysis'}</button>
           </div>
+        ) : filtered.length === 0 ? (
+          <p role="status">No conflicts match these filters.</p>
         ) : (
           <div className="space-y-2">
             {filtered.map((c) => (
