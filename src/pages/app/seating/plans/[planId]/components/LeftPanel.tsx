@@ -166,7 +166,7 @@ export default function LeftPanel({
             </div>
 
             {filteredGuests.length === 0 ? (
-              <p className="text-xs text-foreground-400 text-center py-8">All guests seated!</p>
+              <p className="text-xs text-foreground-400 text-center py-8">{unseatedGuests.length === 0 ? 'All guests seated!' : 'No unseated guests match your search or filters.'}</p>
             ) : (
               <div className="p-2 space-y-3">
                 {/* Household groups */}
