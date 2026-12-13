@@ -14,7 +14,8 @@ const PAGE_SIZE = 15;
 
 function NormalInvitationsPage() {
   const navigate = useNavigate();
-  const { weddingId } = useActiveWedding();
+  const { weddingId, permissions } = useActiveWedding();
+  const [checkingDelivery, setCheckingDelivery] = useState<string | null>(null);
   const { sendingIds, bulkSending, sendInvitation, sendBulkInvitations } = useInvitationSend();
   const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
@@ -70,6 +71,38 @@ function NormalInvitationsPage() {
     } catch (err: unknown) { setError(err instanceof Error ? err.message : 'Failed to load invitations'); } finally { setLoading(false); }
   }, [weddingId, filters.search, filters.status, filters.delivery_method, filters.template_id, filters.type, filters.active_archived, filters.sort, filters.page]);
   useEffect(() => { fetchData(); }, [fetchData]);
+  async function checkDelivery(invitationId: string) {
+    if (checkingDelivery) return;
+    setCheckingDelivery(invitationId);
+    setFeedback(null);
+    try {
+      const { data, error: lookupError } = await supabase.functions.invoke('invitation-send', {
+        body: { action: 'check_delivery', invitation_id: invitationId },
+      });
+      if (lookupError) throw lookupError;
+      setFeedback(data?.confirmed
+        ? { type: 'success', message: 'Delivery status updated.' }
+        : { type: 'error', message: 'No final delivery status confirmed. No email was resent.' });
+    } catch {
+      setFeedback({ type: 'error', message: 'Could not check delivery. No email was resent.' });
+    } finally {
+      await fetchData();
+      setCheckingDelivery(null);
+    }
+  }
+
+  function deliveryCheck(inv: Invitation) {
+    if (!permissions.canManageInvitations || inv.status !== 'sent' ||
+        inv.delivery_status !== 'pending' || !inv.resend_email_id) return null;
+    return (
+      <button type="button" disabled={!!checkingDelivery}
+        onClick={event => { event.stopPropagation(); void checkDelivery(inv.id); }}
+        className="block py-2 text-xs text-primary-700 underline disabled:opacity-60">
+        {checkingDelivery === inv.id ? 'Checking…' : 'Check delivery'}
+      </button>
+    );
+  }
+
   const toggleSelect = (id: string) => { setSelected((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; }); };
   const toggleSelectAll = () => { if (selected.size === invitations.length) { setSelected(new Set()); } else { setSelected(new Set(invitations.map((i) => i.id))); } };
   const handleBulkAction = async (action: string) => {
@@ -167,14 +200,14 @@ function NormalInvitationsPage() {
         <div className="hidden md:block">{invitations.length === 0 ? (
           <div className="card-default text-center py-16"><div className="w-14 h-14 mx-auto flex items-center justify-center rounded-full bg-secondary-100 text-secondary-400 mb-4"><i className="ri-mail-send-line text-2xl" /></div><h3 className="font-label text-sm font-semibold text-foreground-900 mb-2">No invitations yet</h3><p className="text-sm text-foreground-500 mb-6">Create your first invitation to get started.</p><button onClick={() => navigate('/app/invitations/new')} className="btn-outline text-sm cursor-pointer">Create your first invitation</button></div>
         ) : (
-          <><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-secondary-100"><th className="text-left py-2.5 px-2 w-10"><input type="checkbox" checked={selected.size === invitations.length && invitations.length > 0} onChange={toggleSelectAll} className="cursor-pointer" /></th><th className="text-left py-2.5 px-2 text-xs font-label text-foreground-500 font-medium">Invitation</th><th className="text-left py-2.5 px-2 text-xs font-label text-foreground-500 font-medium">Status</th><th className="text-left py-2.5 px-2 text-xs font-label text-foreground-500 font-medium">Delivery</th><th className="text-right py-2.5 px-2 text-xs font-label text-foreground-500 font-medium">Actions</th></tr></thead><tbody>{invitations.map((inv) => (<tr key={inv.id} className="border-b border-secondary-50 hover:bg-background-50 transition-colors"><td className="py-3 px-2"><input type="checkbox" checked={selected.has(inv.id)} onChange={() => toggleSelect(inv.id)} className="cursor-pointer" /></td><td className="py-3 px-2"><button onClick={() => navigate(`/app/invitations/${inv.id}`)} className="text-foreground-900 font-label hover:text-primary-600 transition-colors cursor-pointer">{inv.internal_name}</button>{inv.formal_recipient_name && <p className="text-xs text-foreground-400 mt-0.5">{inv.formal_recipient_name}</p>}</td><td className="py-3 px-2"><span className={statusBadge(inv.status)}>{inv.status}</span></td><td className="py-3 px-2">{inv.delivery_status ? <span className={`px-2 py-0.5 rounded text-[10px] font-label capitalize ${DELIVERY_STATUS_BADGE[inv.delivery_status] || 'bg-foreground-100 text-foreground-400'}`}>{DELIVERY_STATUS_LABELS[inv.delivery_status] || inv.delivery_status}</span> : <span className="text-xs text-foreground-400">—</span>}</td><td className="py-3 px-2 text-right"><div className="flex items-center justify-end gap-1"><button onClick={() => navigate(`/app/invitations/${inv.id}`)} className="w-7 h-7 inline-flex items-center justify-center rounded-md text-foreground-400 hover:text-foreground-700 hover:bg-background-100 cursor-pointer" title="View"><i className="ri-eye-line text-sm" /></button><button onClick={() => navigate(`/app/invitations/${inv.id}/access`)} className="w-7 h-7 inline-flex items-center justify-center rounded-md text-foreground-400 hover:text-foreground-700 hover:bg-background-100 cursor-pointer" title="Access"><i className="ri-key-2-line text-sm" /></button>{inv.status === 'ready' && (<button onClick={() => handleSendSingle(inv.id)} disabled={sendingIds.has(inv.id)} className="w-7 h-7 inline-flex items-center justify-center rounded-md text-accent-600 hover:text-accent-700 hover:bg-accent-50 cursor-pointer disabled:opacity-30" title="Send"><i className={`${sendingIds.has(inv.id) ? 'ri-loader-4-line animate-spin' : 'ri-send-plane-line'} text-sm`} /></button>)}</div></td></tr>))}</tbody></table></div>
+          <><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-secondary-100"><th className="text-left py-2.5 px-2 w-10"><input type="checkbox" checked={selected.size === invitations.length && invitations.length > 0} onChange={toggleSelectAll} className="cursor-pointer" /></th><th className="text-left py-2.5 px-2 text-xs font-label text-foreground-500 font-medium">Invitation</th><th className="text-left py-2.5 px-2 text-xs font-label text-foreground-500 font-medium">Status</th><th className="text-left py-2.5 px-2 text-xs font-label text-foreground-500 font-medium">Delivery</th><th className="text-right py-2.5 px-2 text-xs font-label text-foreground-500 font-medium">Actions</th></tr></thead><tbody>{invitations.map((inv) => (<tr key={inv.id} className="border-b border-secondary-50 hover:bg-background-50 transition-colors"><td className="py-3 px-2"><input type="checkbox" checked={selected.has(inv.id)} onChange={() => toggleSelect(inv.id)} className="cursor-pointer" /></td><td className="py-3 px-2"><button onClick={() => navigate(`/app/invitations/${inv.id}`)} className="text-foreground-900 font-label hover:text-primary-600 transition-colors cursor-pointer">{inv.internal_name}</button>{inv.formal_recipient_name && <p className="text-xs text-foreground-400 mt-0.5">{inv.formal_recipient_name}</p>}</td><td className="py-3 px-2"><span className={statusBadge(inv.status)}>{inv.status}</span></td><td className="py-3 px-2">{inv.delivery_status ? <span className={`px-2 py-0.5 rounded text-[10px] font-label capitalize ${DELIVERY_STATUS_BADGE[inv.delivery_status] || 'bg-foreground-100 text-foreground-400'}`}>{DELIVERY_STATUS_LABELS[inv.delivery_status] || inv.delivery_status}</span> : <span className="text-xs text-foreground-400">—</span>}{deliveryCheck(inv)}</td><td className="py-3 px-2 text-right"><div className="flex items-center justify-end gap-1"><button onClick={() => navigate(`/app/invitations/${inv.id}`)} className="w-7 h-7 inline-flex items-center justify-center rounded-md text-foreground-400 hover:text-foreground-700 hover:bg-background-100 cursor-pointer" title="View"><i className="ri-eye-line text-sm" /></button><button onClick={() => navigate(`/app/invitations/${inv.id}/access`)} className="w-7 h-7 inline-flex items-center justify-center rounded-md text-foreground-400 hover:text-foreground-700 hover:bg-background-100 cursor-pointer" title="Access"><i className="ri-key-2-line text-sm" /></button>{inv.status === 'ready' && (<button onClick={() => handleSendSingle(inv.id)} disabled={sendingIds.has(inv.id)} className="w-7 h-7 inline-flex items-center justify-center rounded-md text-accent-600 hover:text-accent-700 hover:bg-accent-50 cursor-pointer disabled:opacity-30" title="Send"><i className={`${sendingIds.has(inv.id) ? 'ri-loader-4-line animate-spin' : 'ri-send-plane-line'} text-sm`} /></button>)}</div></td></tr>))}</tbody></table></div>
           {totalPages > 1 && (<div className="flex items-center justify-between mt-4 text-sm"><span className="text-foreground-500">{totalCount} invitation{totalCount !== 1 ? 's' : ''}</span><div className="flex items-center gap-1"><button disabled={filters.page <= 1} onClick={() => updateFilter('page', String(filters.page - 1))} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-background-100 disabled:opacity-30 cursor-pointer"><i className="ri-arrow-left-s-line" /></button>{Array.from({ length: Math.min(totalPages, 7) }, (_, i) => { let pageNum: number; if (totalPages <= 7) { pageNum = i + 1; } else if (filters.page <= 4) { pageNum = i + 1; } else if (filters.page >= totalPages - 3) { pageNum = totalPages - 6 + i; } else { pageNum = filters.page - 3 + i; } return (<button key={pageNum} onClick={() => updateFilter('page', String(pageNum))} className={`w-8 h-8 flex items-center justify-center rounded-md text-sm cursor-pointer ${pageNum === filters.page ? 'bg-primary-500 text-background-50' : 'hover:bg-background-100 text-foreground-600'}`}>{pageNum}</button>); })}<button disabled={filters.page >= totalPages} onClick={() => updateFilter('page', String(filters.page + 1))} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-background-100 disabled:opacity-30 cursor-pointer"><i className="ri-arrow-right-s-line" /></button></div></div>)}</>
         )}</div>
 
         {/* Mobile cards */}
         <div className="md:hidden space-y-3">{invitations.length === 0 ? (
           <div className="card-default text-center py-16"><div className="w-14 h-14 mx-auto flex items-center justify-center rounded-full bg-secondary-100 text-secondary-400 mb-4"><i className="ri-mail-send-line text-2xl" /></div><h3 className="font-label text-sm font-semibold text-foreground-900 mb-2">No invitations yet</h3><button onClick={() => navigate('/app/invitations/new')} className="btn-outline text-sm cursor-pointer">Create your first invitation</button></div>
-        ) : (invitations.map((inv) => (<div key={inv.id} className="card-default cursor-pointer" onClick={() => navigate(`/app/invitations/${inv.id}`)}><div className="flex items-start justify-between gap-2"><div className="flex-1 min-w-0"><p className="text-sm font-label font-semibold text-foreground-900 truncate">{inv.internal_name}</p>{inv.delivery_status && <p className="text-[10px] text-foreground-400 mt-0.5 capitalize">{DELIVERY_STATUS_LABELS[inv.delivery_status] || inv.delivery_status}</p>}</div><span className={statusBadge(inv.status)}>{inv.status}</span></div></div>)))}</div>
+        ) : (invitations.map((inv) => (<div key={inv.id} className="card-default cursor-pointer" onClick={() => navigate(`/app/invitations/${inv.id}`)}><div className="flex items-start justify-between gap-2"><div className="flex-1 min-w-0"><p className="text-sm font-label font-semibold text-foreground-900 truncate">{inv.internal_name}</p>{inv.delivery_status && <p className="text-[10px] text-foreground-400 mt-0.5 capitalize">{DELIVERY_STATUS_LABELS[inv.delivery_status] || inv.delivery_status}</p>}{deliveryCheck(inv)}</div><span className={statusBadge(inv.status)}>{inv.status}</span></div></div>)))}</div>
       </div>
 
       {/* Bulk send confirmation */}
