@@ -148,7 +148,7 @@ export default function GuestQuestionsPage() {
         <div className="w-14 h-14 mx-auto flex items-center justify-center rounded-full bg-secondary-100 text-secondary-400 mb-4">
           <i className="ri-error-warning-line text-2xl" />
         </div>
-        <p className="text-sm text-red-600">{error || 'Could not load Q&amp;A.'}</p>
+        <p className="text-sm text-red-600">{error || 'Could not load Q&A.'}</p>
       </div>
     );
   }

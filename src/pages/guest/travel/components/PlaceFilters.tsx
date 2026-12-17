@@ -2,7 +2,7 @@ const FILTERS = [
   { key: 'all', label: 'All', icon: 'ri-map-pin-line' },
   { key: 'venue', label: 'Venues', icon: 'ri-building-line' },
   { key: 'hotel', label: 'Hotels', icon: 'ri-hotel-line' },
-  { key: 'food_drink', label: 'Food &amp; Drink', icon: 'ri-restaurant-line' },
+  { key: 'food_drink', label: 'Food & Drink', icon: 'ri-restaurant-line' },
   { key: 'parking', label: 'Parking', icon: 'ri-car-line' },
   { key: 'transport', label: 'Transport', icon: 'ri-train-line' },
   { key: 'attraction', label: 'Attractions', icon: 'ri-landscape-line' },

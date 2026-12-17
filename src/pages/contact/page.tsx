@@ -7,8 +7,36 @@ import { usePageSeo, SITE_NAME, SITE_URL } from '@/hooks/usePageSeo';
 import PublicBreadcrumbs from '@/components/feature/PublicBreadcrumbs';
 import { contactBreadcrumbs } from '@/lib/marketingBreadcrumbs';
 import { rateLimitMessage, takeAttempt } from '../../lib/clientRateLimit';
+import { supabase } from '@/lib/supabase';
 
-const FORM_SUBMIT_URL = 'https://readdy.ai/api/form/dc0t20ddijqr49062060';
+const FALLBACK_ERROR = 'Something went wrong. Please try again, or email vowora@digital-footprint.uk.';
+
+function shortErrorMessage(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() && value.trim().length <= 200
+    ? value.trim()
+    : null;
+}
+
+async function readFunctionError(error: unknown, data: unknown): Promise<string | null> {
+  const fromData = shortErrorMessage((data as Record<string, unknown> | null)?.error);
+  if (fromData) return fromData;
+
+  const context = (error as { context?: unknown } | null)?.context;
+  if (context && typeof context === 'object') {
+    const maybeJson = (context as { json?: unknown }).json;
+    if (typeof maybeJson === 'function') {
+      try {
+        const payload = await (maybeJson as () => Promise<unknown>).call(context);
+        const fromContext = shortErrorMessage((payload as Record<string, unknown> | null)?.error);
+        if (fromContext) return fromContext;
+      } catch {
+        // Ignore unreadable response bodies and fall back to the generic message.
+      }
+    }
+  }
+
+  return shortErrorMessage((error as { message?: unknown } | null)?.message);
+}
 
 export default function ContactPage() {
   usePageSeo({
@@ -52,34 +80,31 @@ export default function ContactPage() {
 
     try {
       const formData = new FormData(form);
-      const response = await fetch(FORM_SUBMIT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams(formData as unknown as Record<string, string>).toString(),
-      });
-      const responseText = await response.text();
-      let parsed: Record<string, unknown> = {};
-      try { parsed = JSON.parse(responseText); } catch { /* ignore */ }
+      const valueOf = (key: string) => String(formData.get(key) ?? '').trim();
+      const consentField = form.querySelector('[name="consent"]') as HTMLInputElement | null;
 
-      if (response.ok && parsed?.code === 'OK') {
+      const { data, error } = await supabase.functions.invoke('contact-submit', {
+        body: {
+          name: valueOf('name'),
+          email: valueOf('email'),
+          subject: valueOf('subject'),
+          message: valueOf('message'),
+          wedding_date: valueOf('wedding_date'),
+          consent: Boolean(consentField?.checked),
+          phone_alt: (honeypot ?? ''),
+        },
+      });
+
+      if (!error && (data as { ok?: boolean } | null)?.ok === true) {
         setStatus('success');
         form.reset();
       } else {
-        // Only show the endpoint's own short JSON message; a raw response body
-        // can be a whole HTML error page.
-        const metaMsg = (parsed?.meta as Record<string, string>)?.message;
-        const serverMsg = typeof metaMsg === 'string' && metaMsg.trim() && metaMsg.length <= 200
-          ? metaMsg
-          : 'Something went wrong. Please try again.';
-        if (typeof serverMsg === 'string' && serverMsg.toLowerCase().includes('spam')) {
-          setErrorMessage('Your message could not be sent. Please try again.');
-        } else {
-          setErrorMessage(typeof serverMsg === 'string' ? serverMsg : 'Something went wrong. Please try again.');
-        }
+        const serverMsg = await readFunctionError(error, data);
+        setErrorMessage(serverMsg ?? FALLBACK_ERROR);
         setStatus('error');
       }
     } catch {
-      setErrorMessage('A network error occurred. Please check your connection and try again.');
+      setErrorMessage(FALLBACK_ERROR);
       setStatus('error');
     }
   };
@@ -135,7 +160,7 @@ export default function ContactPage() {
                       </button>
                     </div>
                   ) : (
-                    <form ref={formRef} onSubmit={handleSubmit} data-readdy-form="">
+                    <form ref={formRef} onSubmit={handleSubmit}>
                       <div className="space-y-4">
                         <div>
                           <label htmlFor="contact-name" className="block text-xs font-label font-medium text-foreground-700 mb-1.5">
@@ -246,7 +271,14 @@ export default function ContactPage() {
                         </button>
 
                         <p className="text-xs text-foreground-400 text-center mt-3">
-                          Email delivery requires configuration. Your message will be stored securely.
+                          We usually reply within one working day.
+                        </p>
+
+                        <p className="text-xs text-foreground-500 text-center">
+                          Or email us at{' '}
+                          <a href="mailto:vowora@digital-footprint.uk" className="text-primary-600 underline cursor-pointer">
+                            vowora@digital-footprint.uk
+                          </a>
                         </p>
                       </div>
                     </form>

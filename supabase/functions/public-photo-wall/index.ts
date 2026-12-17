@@ -54,12 +54,11 @@ secureServe(async (req) => {
       return reply({ error: "Wall unavailable" }, 404);
     const { data: assets, error } = await db
       .from("gallery_assets")
-      .select("id,caption,storage_path")
+      .select("id,caption,storage_path,mime_type")
       .eq("wedding_id", wedding.id)
       .eq("moderation_status", "approved")
       .eq("wall_visible", true)
       .eq("publication_status", "published")
-      .like("mime_type", "image/%")
       .order("wall_added_at", { ascending: false })
       .limit(200);
     if (error) throw error;
@@ -67,11 +66,14 @@ secureServe(async (req) => {
       (assets || []).map(async (asset) => {
         const { data } = await db.storage
           .from("private")
-          .createSignedUrl(asset.storage_path, 300);
+          .createSignedUrl(asset.storage_path, 900);
         return {
           id: asset.id,
           caption: config.show_captions ? asset.caption : null,
           url: data?.signedUrl,
+          media_type: (asset.mime_type || "").startsWith("video/")
+            ? "video"
+            : "photo",
         };
       }),
     );

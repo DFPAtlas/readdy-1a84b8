@@ -22,23 +22,15 @@ export default function PrivacyPage() {
           <PublicBreadcrumbs items={privacyBreadcrumbs} className="mb-5" />
           <span className="section-label">Legal</span>
           <h1 className="font-heading text-4xl md:text-5xl text-foreground-900 mt-3 mb-2">Privacy Notice</h1>
-          <p className="text-sm text-foreground-500 mb-10">Last updated: July 2026 &middot; Version 2.0</p>
-
-          <div className="card-default mb-8">
-            <p className="text-sm text-foreground-600 italic">
-              <strong>Review note for legal counsel:</strong> This Privacy Notice is drafted for UK GDPR / Data Protection Act 2018 compliance.
-              It describes how Vowora collects, uses and protects personal data across the platform. Every section should be
-              reviewed for accuracy against the actual data-processing activities before this notice is published as final.
-              Sections marked with <strong>[REVIEW]</strong> contain open questions for legal counsel.
-            </p>
-          </div>
+          <p className="text-sm text-foreground-500 mb-10">Last updated: December 2026 &middot; Version 2.0</p>
 
           <div className="prose prose-sm max-w-none text-foreground-700 space-y-6">
             <section>
               <h2 className="font-heading text-xl text-foreground-900 mt-8 mb-3">1. About this notice</h2>
               <p className="text-sm leading-relaxed">
                 Vowora (&ldquo;Vowora&rdquo;, &ldquo;we&rdquo;, &ldquo;our&rdquo;, &ldquo;us&rdquo;) is a wedding planning platform
-                operated by the Vowora team. We are a data controller for the personal data we process through the platform.
+                run by MARTIN HEWETT, trading as Digital Footprint (a sole trader), of The Hut Salisbury Road, Hoddesdon,
+                Hertfordshire, EN11 0HY. We are a data controller for the personal data we process through the platform.
               </p>
               <p className="text-sm leading-relaxed mt-2">
                 This Privacy Notice explains how we collect, use, share and protect the personal data of:
@@ -50,9 +42,6 @@ export default function PrivacyPage() {
                 <li><strong>Suppliers</strong> — venue managers, photographers, caterers and other wedding suppliers added to the platform</li>
                 <li><strong>Website visitors</strong> — people who browse the Vowora marketing website</li>
               </ul>
-              <p className="text-sm leading-relaxed mt-2">
-                <strong>[REVIEW]</strong> Confirm the legal entity name and registered address that should appear here.
-              </p>
             </section>
 
             <section>
@@ -234,9 +223,9 @@ export default function PrivacyPage() {
                 Contractual Clauses with the UK Addendum, or an adequacy decision.
               </p>
               <p className="text-sm leading-relaxed mt-2">
-                <strong>[REVIEW]</strong> Confirm the hosting location of all data (Supabase region, Readdy hosting) and
-                whether any data is stored or processed in the United States. Update this section with the specific transfer
-                mechanisms used for each subprocessor.
+                Our main database and file storage are hosted by Supabase in London, United Kingdom. Some of the providers
+                listed on our Subprocessors page, such as Stripe, Resend and Google, may process data in other countries,
+                including the United States, under the safeguards described above.
               </p>
             </section>
 
@@ -348,29 +337,12 @@ export default function PrivacyPage() {
               </p>
               <ul className="list-disc pl-5 text-sm space-y-1 mt-1">
                 <li>Use our <Link to="/contact" className="text-primary-600 underline cursor-pointer">Contact page</Link> (select &ldquo;Privacy request&rdquo; as the subject)</li>
-                <li>Or email us at the contact address provided on our website</li>
+                <li>Or email privacy@digital-footprint.uk</li>
+                <li>Post: Digital Footprint, The Hut Salisbury Road, Hoddesdon, Hertfordshire, EN11 0HY</li>
               </ul>
               <p className="text-sm leading-relaxed mt-2">
                 You have the right to complain to the ICO. We would appreciate the opportunity to address your concerns first.
               </p>
-              <p className="text-sm leading-relaxed mt-2">
-                <strong>[REVIEW]</strong> Insert the registered office address, Data Protection Officer contact details (if applicable)
-                and ICO registration number here.
-              </p>
-            </section>
-
-            <section className="mt-8 pt-6 border-t border-secondary-200">
-              <h2 className="font-heading text-lg text-foreground-900 mb-3">Open legal-review questions</h2>
-              <ol className="list-decimal pl-5 text-xs text-foreground-600 space-y-1.5">
-                <li>Confirm the legal entity name and registered address for Vowora.</li>
-                <li>Confirm the hosting location of all personal data and whether any data is stored or processed in the United States.</li>
-                <li>Confirm whether a Data Protection Officer has been appointed and their contact details.</li>
-                <li>Confirm the ICO registration number.</li>
-                <li>Confirm the specific international transfer mechanisms used for each subprocessor listed on the Subprocessors page.</li>
-                <li>Review the legitimate-interest assessments for analytics, security and abuse prevention.</li>
-                <li>Confirm that the retention periods for payment records (6 years) and activity logs (12 months) are appropriate.</li>
-                <li>Review the special-category-data handling for dietary/accessibility data to ensure appropriate safeguards are in place.</li>
-              </ol>
             </section>
           </div>
         </div>

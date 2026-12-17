@@ -91,12 +91,6 @@ export default function TravelConcierge() {
                 </div>
               ))}
             </div>
-
-            <div className="px-4 md:px-5 pb-4 md:pb-5">
-              <p className="text-xs text-foreground-400 italic">
-                Google Maps and Places integration is connected during platform configuration.
-              </p>
-            </div>
           </div>
         </ScrollReveal>
 

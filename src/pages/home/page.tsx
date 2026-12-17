@@ -9,13 +9,13 @@ import TravelConcierge from './components/TravelConcierge';
 import CoupleApproval from './components/CoupleApproval';
 import DashboardPreview from './components/DashboardPreview';
 import Collaboration from './components/Collaboration';
-import Testimonials from './components/Testimonials';
+import WhyVowora from './components/WhyVowora';
 import FinalCTA from './components/FinalCTA';
 import { usePageSeo } from '@/hooks/usePageSeo';
 import { buildHomeStructuredData } from '@/lib/siteStructuredData';
 
 
-const HERO_VIDEO_SRC = 'https://storage.readdy-site.link/project_files/db465b55-2978-4a6e-8202-84a3a77c69f8/fcb360ae-2bce-458b-965b-13ec843d00e1_Firefly--want-you-to-generate-an-MP4-video-that-can-be-used-on-a-hero-page-a-video-is-to-have-a-whit.mp4';
+const HERO_VIDEO_SRC = 'https://storage.helloreaddy.io/project_files/db465b55-2978-4a6e-8202-84a3a77c69f8/0b40fbc6-ba54-451a-b2ff-7c6a546f0a85_vowora-home-hero.mp4';
 const HERO_POSTER_SRC = 'https://readdy.ai/api/search-image?query=Clean%20modern%20minimalist%20wedding%20workspace%20with%20white%20laptop%20on%20light%20oak%20desk%2C%20warm%20natural%20window%20light%2C%20soft%20neutral%20beige%20and%20white%20tones%2C%20elegant%20stationery%20and%20handwritten%20notes%20scattered%2C%20calm%20organized%20aesthetic%2C%20editorial%20product%20photography%20with%20gentle%20shadows%20and%20serene%20atmosphere%2C%20no%20florals&width=1800&height=1000&seq=wedora-hero-poster&orientation=landscape&nocache=true';
 
 export default function Home() {
@@ -54,7 +54,7 @@ export default function Home() {
           <Collaboration />
         </ScrollReveal>
         <ScrollReveal direction="up" delay={100}>
-          <Testimonials />
+          <WhyVowora />
         </ScrollReveal>
         <ScrollReveal direction="up">
           <FinalCTA />

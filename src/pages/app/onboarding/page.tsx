@@ -584,7 +584,7 @@ export default function OnboardingPage() {
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-lg border border-secondary-200 bg-white text-foreground-900 text-sm placeholder:text-foreground-400 focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-primary-400 transition-all"
-                  placeholder="Emma &amp; James"
+                  placeholder="Emma & James"
                 />
                 <p className="text-[11px] text-foreground-400 mt-1">
                   This will appear on your public wedding page and guest portal

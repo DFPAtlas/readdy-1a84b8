@@ -5,13 +5,14 @@ import { supabase } from '@/lib/supabase';
 import { isDemoMode, DEMO_CONFIG } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { usePageSeo } from '@/hooks/usePageSeo';
+import { useFullscreen } from '@/hooks/useFullscreen';
 
 // ── Demo wall (preserved from existing) ──
 
 function DemoLiveWall() {
   const demo = useDemoDataSafe();
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { targetRef, isFullscreen, toggle: toggleFullscreen } = useFullscreen<HTMLDivElement>();
   const [showControls, setShowControls] = useState(false);
   const [showCaptions, setShowCaptions] = useState(true);
   const [showNames, setShowNames] = useState(true);
@@ -36,7 +37,6 @@ function DemoLiveWall() {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsFullscreen(false);
       if (e.key === 'ArrowRight') setCurrentIndex((prev) => (prev + 1) % Math.max(1, wallItems.length));
       if (e.key === 'ArrowLeft') setCurrentIndex((prev) => (prev - 1 + Math.max(1, wallItems.length)) % Math.max(1, wallItems.length));
       if (e.key === ' ') { e.preventDefault(); demo?.updateGallerySettings({ wall_paused: !isPaused }); }
@@ -61,7 +61,7 @@ function DemoLiveWall() {
   const wedding = demo.state.wedding;
 
   return (
-    <div className={`relative min-h-screen bg-foreground-950 overflow-hidden ${isFullscreen ? 'fixed inset-0 z-[100]' : ''}`}
+    <div ref={targetRef} className={`relative min-h-screen bg-foreground-950 overflow-hidden ${isFullscreen ? 'fixed inset-0 z-[100]' : ''}`}
       onMouseMove={() => { setShowControls(true); setTimeout(() => setShowControls(false), 3000); }}
     >
       <div className="absolute inset-0 bg-gradient-to-br from-foreground-900 via-foreground-950 to-foreground-900" />
@@ -122,7 +122,7 @@ function DemoLiveWall() {
                 <span className="text-white/40 text-xs">24 April 2027</span>
               </div>
               <div className="flex items-center gap-2">
-                <button onClick={() => setIsFullscreen(!isFullscreen)} className="w-8 h-8 flex items-center justify-center rounded-lg text-white/50 hover:text-white/80 hover:bg-white/10 cursor-pointer transition-colors" title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}>
+                <button onClick={toggleFullscreen} className="w-8 h-8 flex items-center justify-center rounded-lg text-white/50 hover:text-white/80 hover:bg-white/10 cursor-pointer transition-colors" title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}>
                   <i className={`ri-${isFullscreen ? 'fullscreen-exit' : 'fullscreen'}-line text-sm`} />
                 </button>
                 <button onClick={() => setShowNames(!showNames)} className={`w-8 h-8 flex items-center justify-center rounded-lg cursor-pointer transition-colors ${showNames ? 'text-white/80 bg-white/10' : 'text-white/50 hover:text-white/80 hover:bg-white/10'}`} title="Toggle names">
@@ -163,7 +163,7 @@ function DemoLiveWall() {
         )}
       </div>
       {!isFullscreen && wallItems.length > 0 && (
-        <button onClick={() => setIsFullscreen(true)} className="absolute top-4 right-4 z-10 w-10 h-10 flex items-center justify-center rounded-lg bg-white/10 text-white/50 hover:text-white/80 hover:bg-white/20 cursor-pointer transition-all" title="Enter fullscreen">
+        <button onClick={toggleFullscreen} className="absolute top-4 right-4 z-10 w-10 h-10 flex items-center justify-center rounded-lg bg-white/10 text-white/50 hover:text-white/80 hover:bg-white/20 cursor-pointer transition-all" title="Enter fullscreen">
           <i className="ri-fullscreen-line text-lg" />
         </button>
       )}

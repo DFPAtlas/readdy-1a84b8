@@ -14,6 +14,11 @@ export function sharedPhotoUploadUrl(token: string): string {
   return `${publicOrigin()}/photos/${encodeURIComponent(token)}`;
 }
 
+/** Private phone link the chosen wall monitor signs in with, no couple login. */
+export function wallMonitorUrl(token: string): string {
+  return `${publicOrigin()}/monitor/${encodeURIComponent(token)}`;
+}
+
 /** QR code as an SVG string (crisp at any size, e.g. on a big screen). */
 export function qrSvg(text: string, dark = '#111111', light = '#ffffff'): Promise<string> {
   return loadQrCode().then((QRCode) =>

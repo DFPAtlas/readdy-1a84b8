@@ -22,29 +22,20 @@ export default function TermsPage() {
           <PublicBreadcrumbs items={termsBreadcrumbs} className="mb-5" />
           <span className="section-label">Legal</span>
           <h1 className="font-heading text-4xl md:text-5xl text-foreground-900 mt-3 mb-2">Terms of Service</h1>
-          <p className="text-sm text-foreground-500 mb-10">Last updated: July 2026 &middot; Version 2.0</p>
-
-          <div className="card-default mb-8">
-            <p className="text-sm text-foreground-600 italic">
-              <strong>Review note for legal counsel:</strong> These Terms of Service are drafted for a UK-facing SaaS platform.
-              They cover account terms, acceptable use, user-generated content, payments, availability, termination and
-              limitation of liability. Jurisdiction and governing law are set as England and Wales.
-              Every clause should be reviewed for legal accuracy and completeness before these terms are published as final.
-              Sections marked with <strong>[REVIEW]</strong> contain open questions for legal counsel.
-            </p>
-          </div>
+          <p className="text-sm text-foreground-500 mb-10">Last updated: December 2026 &middot; Version 2.0</p>
 
           <div className="prose prose-sm max-w-none text-foreground-700 space-y-6">
             <section>
               <h2 className="font-heading text-xl text-foreground-900 mt-8 mb-3">1. About these terms</h2>
               <p className="text-sm leading-relaxed">
                 These Terms of Service (&ldquo;Terms&rdquo;) form a legal agreement between you (&ldquo;you&rdquo;, &ldquo;your&rdquo;)
-                and Vowora (&ldquo;Vowora&rdquo;, &ldquo;we&rdquo;, &ldquo;our&rdquo;, &ldquo;us&rdquo;) governing your use of the
+                and Vowora (&ldquo;Vowora&rdquo;, &ldquo;we&rdquo;, &ldquo;our&rdquo;, &ldquo;us&rdquo;), governing your use of the
                 Vowora wedding planning platform (&ldquo;the Service&rdquo;). By creating an account or using the Service,
                 you agree to these Terms. If you do not agree, you must not use the Service.
               </p>
               <p className="text-sm leading-relaxed mt-2">
-                <strong>[REVIEW]</strong> Insert the legal entity name, company registration number and registered office address.
+                Vowora is a trading name of MARTIN HEWETT, trading as Digital Footprint, a sole trader based in England,
+                of The Hut Salisbury Road, Hoddesdon, Hertfordshire, EN11 0HY, United Kingdom.
               </p>
             </section>
 
@@ -137,7 +128,8 @@ export default function TermsPage() {
               <h3 className="font-label text-sm font-semibold text-foreground-900 mt-4 mb-2">6.1 Plans</h3>
               <p className="text-sm leading-relaxed">
                 Vowora may offer both free and paid plans. The features, limits and pricing for each plan are described on our
-                pricing page and in your account settings. Prices are in pounds sterling (£) and include VAT where applicable.
+                pricing page and in your account settings. Prices are in pounds sterling (£). We are not VAT registered, so no
+                VAT is charged.
               </p>
               <h3 className="font-label text-sm font-semibold text-foreground-900 mt-4 mb-2">6.2 Payment processing</h3>
               <p className="text-sm leading-relaxed">
@@ -147,8 +139,17 @@ export default function TermsPage() {
               <h3 className="font-label text-sm font-semibold text-foreground-900 mt-4 mb-2">6.3 Cancellation</h3>
               <p className="text-sm leading-relaxed">
                 You may cancel your paid plan at any time through your account settings. Cancellation takes effect at the end of
-                your current billing period. You will retain access to paid features until that date. Refunds are at our discretion
-                unless required by law.
+                your current billing period. You will retain access to paid features until that date. If you cancel within 14 days
+                of your first payment for a plan, we&rsquo;ll refund that payment in full. Just email{" "}
+                <a href="mailto:vowora@digital-footprint.uk" className="text-primary-600 underline cursor-pointer">vowora@digital-footprint.uk</a>{" "}
+                or use the{" "}
+                <Link to="/contact" className="text-primary-600 underline cursor-pointer">Contact page</Link>. After 14 days, you
+                can still cancel at any time and keep access until the end of your billing period, but we don&rsquo;t refund the
+                rest of that period. None of this affects your legal rights.
+              </p>
+              <h3 className="font-label text-sm font-semibold text-foreground-900 mt-4 mb-2">6.4 Free trials</h3>
+              <p className="text-sm leading-relaxed">
+                Some plans include a 14-day free trial. You can cancel at any time during the trial and you won&rsquo;t be charged.
               </p>
             </section>
 
@@ -205,10 +206,6 @@ export default function TermsPage() {
                 <li>Our total aggregate liability to you for any claims arising from these Terms or your use of the Service
                   shall not exceed the amount you have paid us in the 12 months preceding the claim, or £100 if you use the free plan.</li>
               </ul>
-              <p className="text-sm leading-relaxed mt-2">
-                <strong>[REVIEW]</strong> Confirm that the liability cap amounts are appropriate and proportional to the
-                risks of the Service. Consider whether separate caps should apply to different types of claim.
-              </p>
             </section>
 
             <section>
@@ -257,10 +254,6 @@ export default function TermsPage() {
                 These Terms are governed by and interpreted in accordance with the laws of England and Wales. Any disputes
                 arising from these Terms shall be subject to the exclusive jurisdiction of the courts of England and Wales.
               </p>
-              <p className="text-sm leading-relaxed mt-2">
-                <strong>[REVIEW]</strong> Confirm that England and Wales is the correct jurisdiction. Update if the
-                business is registered in Scotland or Northern Ireland.
-              </p>
             </section>
 
             <section>
@@ -284,20 +277,9 @@ export default function TermsPage() {
                 For questions about these Terms, please use our{' '}
                 <Link to="/contact" className="text-primary-600 underline cursor-pointer">Contact page</Link>.
               </p>
-            </section>
-
-            <section className="mt-8 pt-6 border-t border-secondary-200">
-              <h2 className="font-heading text-lg text-foreground-900 mb-3">Open legal-review questions</h2>
-              <ol className="list-decimal pl-5 text-xs text-foreground-600 space-y-1.5">
-                <li>Insert the legal entity name, company registration number and registered office address.</li>
-                <li>Confirm that England and Wales is the correct governing law and jurisdiction.</li>
-                <li>Review and confirm the liability cap amounts (£100 free / 12-month fees paid).</li>
-                <li>Confirm whether a 30-day notice period for material changes to Terms is sufficient and appropriate.</li>
-                <li>Confirm whether separate Terms are needed for business/wedding-planner customers.</li>
-                <li>Review the indemnification clause for scope and enforceability under English law.</li>
-                <li>Confirm that the termination provisions comply with consumer protection law if applicable.</li>
-                <li>Confirm that the refund policy is clearly stated and compliant with UK consumer law (Consumer Rights Act 2015).</li>
-              </ol>
+              <p className="text-sm leading-relaxed mt-2">
+                You can also email us at vowora@digital-footprint.uk or write to us at the address above.
+              </p>
             </section>
           </div>
         </div>

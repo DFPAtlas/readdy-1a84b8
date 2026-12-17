@@ -7,8 +7,8 @@ const TRANSPORT_OPTIONS = [
   { icon: 'ri-flight-takeoff-line', title: 'By Air', description: 'The nearest airports are listed below. We recommend booking flights early for the best fares.' },
   { icon: 'ri-train-line', title: 'By Train', description: 'Direct services run to the nearest station. Check National Rail for timetables and ticket information.' },
   { icon: 'ri-car-line', title: 'By Car', description: 'Major motorways provide easy access. See parking information below for venue-specific details.' },
-  { icon: 'ri-taxi-line', title: 'Taxi &amp; Ride Share', description: 'Local taxi firms and ride-share services operate throughout the area. Pre-booking is recommended for wedding-day journeys.' },
-  { icon: 'ri-bus-line', title: 'Coach &amp; Shuttle', description: 'Coach services connect from major cities. We may arrange a shuttle on the day — details will be confirmed closer to the date.' },
+  { icon: 'ri-taxi-line', title: 'Taxi & Ride Share', description: 'Local taxi firms and ride-share services operate throughout the area. Pre-booking is recommended for wedding-day journeys.' },
+  { icon: 'ri-bus-line', title: 'Coach & Shuttle', description: 'Coach services connect from major cities. We may arrange a shuttle on the day — details will be confirmed closer to the date.' },
   { icon: 'ri-walk-line', title: 'Walking', description: 'The venues are within walking distance of each other and the town centre. Comfortable shoes recommended.' },
 ];
 

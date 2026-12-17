@@ -81,16 +81,7 @@ export default function SubprocessorsPage() {
           <PublicBreadcrumbs items={subprocessorsBreadcrumbs} className="mb-5" />
           <span className="section-label">Legal</span>
           <h1 className="font-heading text-4xl md:text-5xl text-foreground-900 mt-3 mb-2">Subprocessors</h1>
-          <p className="text-sm text-foreground-500 mb-10">Last updated: July 2026</p>
-
-          <div className="card-default mb-8">
-            <p className="text-sm text-foreground-600 italic">
-              <strong>Review note for legal counsel:</strong> This list describes the third-party services Vowora relies on to
-              operate the platform. Each service, the data it processes, its hosting location and the applicable legal safeguards
-              must be verified before this document is considered final. This list should be maintained as a living record and
-              updated whenever a new subprocessor is engaged.
-            </p>
-          </div>
+          <p className="text-sm text-foreground-500 mb-10">Last updated: December 2026</p>
 
           <div className="prose prose-sm max-w-none text-foreground-700 space-y-6">
             <section>

@@ -35,8 +35,26 @@ export function CookieConsentBanner({ onConsentChange }: CookieConsentBannerProp
     onConsentChange?.(existing);
   }, [onConsentChange]);
 
-  const applyConsent = useCallback((finalCategories: Record<CookieCategory, boolean>) => {
-    const state: CookieConsentState = {
+  // Allow the banner to be reopened from elsewhere in the site (e.g. the footer
+  // "Cookie settings" link), showing the category toggles pre-filled from the
+  // visitor's current choices.
+  useEffect(() => {
+    const openSettings = () => {
+      const existing = loadConsentState();
+      setCategories({
+        essential: true,
+        analytics: existing?.categories?.analytics ?? false,
+        marketing: existing?.categories?.marketing ?? false,
+      });
+      setShowDetails(true);
+      setVisible(true);
+    };
+
+    window.addEventListener('vowora:open-cookie-settings', openSettings);
+    return () => window.removeEventListener('vowora:open-cookie-settings', openSettings);
+  }, []);
+
+  const applyConsent = useCallback((finalCategories: Record<CookieCategory, boolean>) => {    const state: CookieConsentState = {
       version: COOKIE_CONSENT_VERSION,
       timestamp: new Date().toISOString(),
       consented: true,

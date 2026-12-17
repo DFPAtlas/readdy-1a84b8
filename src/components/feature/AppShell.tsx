@@ -11,101 +11,16 @@ import { RELEASE_VERSION, IS_DEMO_MODE as IS_DEMO_MODE_ENV } from '@/lib/env';
 import WeddingSelector from '@/components/feature/WeddingSelector';
 import DemoGuide from '@/components/feature/DemoGuide';
 import FocusTrap from '@/components/base/FocusTrap';
+import HelpPointer from '@/components/feature/HelpPointer';
+import SidebarNavLink from '@/components/feature/SidebarNavLink';
+import AppSidebarNav from '@/components/feature/AppSidebarNav';
+import DemoSidebarNav from '@/components/feature/DemoSidebarNav';
 import Breadcrumbs from '@/components/base/Breadcrumbs';
 import useAppBreadcrumbs from '@/hooks/useAppBreadcrumbs';
 import type { AppNotification } from '@/types/notifications';
 import { getNotificationIcon, getPriorityColor } from '@/types/notifications';
 
 const DEMO_SESSION_KEY = 'vowora.demo.session';
-
-// ── Sidebar link definitions ──
-
-const sidebarLinks = [
-  { label: 'Dashboard', href: '/app/dashboard', icon: 'ri-dashboard-line' },
-  { label: 'Wedding details', href: '/app/wedding', icon: 'ri-heart-line' },
-  { label: 'Styleboard', href: '/app/styleboard', icon: 'ri-palette-line' },
-  { label: 'Notifications', href: '/app/notifications', icon: 'ri-notification-3-line' },
-  { label: 'Activity', href: '/app/activity', icon: 'ri-history-line' },
-  { label: 'Getting Started', href: '/app/getting-started', icon: 'ri-guide-line' },
-  ...(isDemoMode ? [] : [{ label: 'Updates', href: '/app/updates', icon: 'ri-notification-3-line' }]),
-];
-
-const guestSubLinks = [
-  { label: 'All guests', href: '/app/guests', icon: 'ri-group-line' },
-  { label: 'Households', href: '/app/guests/households', icon: 'ri-home-4-line' },
-  { label: 'Tags', href: '/app/guests/tags', icon: 'ri-price-tag-3-line' },
-  ...(isDemoMode ? [] : [
-    { label: 'Import', href: '/app/guests/import', icon: 'ri-upload-line' },
-    { label: 'Export', href: '/app/guests/export', icon: 'ri-download-line' },
-  ]),
-];
-
-const invitationSubLinks = [
-  { label: 'All invitations', href: '/app/invitations', icon: 'ri-mail-send-line' },
-  { label: 'Create design', href: '/app/invitations/design/new', icon: 'ri-paint-brush-line' },
-  { label: 'RSVP settings', href: '/app/rsvp-settings', icon: 'ri-settings-3-line' },
-  { label: 'Templates', href: '/app/invitations/templates', icon: 'ri-layout-line' },
-];
-
-const budgetSubLinks = [
-  { label: 'Overview', href: '/app/budget', icon: 'ri-money-pound-circle-line' },
-  { label: 'Categories', href: '/app/budget/categories', icon: 'ri-list-check' },
-  { label: 'Payments', href: '/app/budget/payments', icon: 'ri-bank-card-line' },
-  { label: 'Reports', href: '/app/budget/reports', icon: 'ri-bar-chart-line' },
-  { label: 'Set Budget', href: '/app/budget/settings', icon: 'ri-settings-3-line' },
-  { label: 'Vendor payments', href: '/app/budget/suppliers', icon: 'ri-file-list-3-line' },
-  { label: 'Gift fund', href: '/app/budget/gift-funding', icon: 'ri-hand-heart-line' },
-];
-
-// Demo mode: simplified bottom links
-const demoBottomLinks = [
-  { label: 'Seating', href: '/app/seating', icon: 'ri-layout-grid-line' },
-  { label: 'Invitations', href: '/app/invitations', icon: 'ri-mail-send-line' },
-  { label: 'Budget', href: '/app/budget', icon: 'ri-money-pound-circle-line' },
-  { label: 'Guests', href: '/app/guests', icon: 'ri-group-line' },
-  { label: 'Travel', href: '/app/travel', icon: 'ri-map-pin-line' },
-  { label: 'Gallery & Wall', href: '/app/gallery', icon: 'ri-gallery-line' },
-];
-
-// Normal mode: full bottom links
-const normalBottomLinks = [
-  { label: 'Updates', href: '/app/updates', icon: 'ri-notification-3-line' },
-  { label: 'Travel', href: '/app/travel', icon: 'ri-map-pin-line' },
-  { label: 'Tasks', href: '/app/tasks', icon: 'ri-calendar-check-line' },
-  { label: 'Suppliers', href: '/app/suppliers', icon: 'ri-contacts-book-line' },
-  { label: 'Seating', href: '/app/seating', icon: 'ri-layout-grid-line' },
-  { label: 'Settings', href: '/app/settings', icon: 'ri-settings-3-line' },
-];
-
-const seatingSubLinks = [
-  { label: 'Overview', href: '/app/seating', icon: 'ri-layout-grid-line' },
-  { label: 'Manage plans', href: '/app/seating/plans', icon: 'ri-list-check' },
-];
-
-// ── Sidebar link component ──
-
-function SidebarNavLink({ href, icon, label, isActive, onClick }: {
-  href: string;
-  icon: string;
-  label: string;
-  isActive: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <Link
-      to={href}
-      onClick={onClick}
-      className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-label transition-colors cursor-pointer whitespace-nowrap ${
-        isActive
-          ? 'bg-primary-100 text-primary-700 font-medium'
-          : 'text-foreground-600 hover:bg-background-100 hover:text-foreground-900'
-      }`}
-    >
-      <i className={`${icon} text-base w-5 text-center ${isActive ? 'text-primary-600' : 'text-primary-400'}`} />
-      {label}
-    </Link>
-  );
-}
 
 // ── Account display helpers ──
 
@@ -125,6 +40,81 @@ function getDisplayLabel(profile: { first_name?: string | null; last_name?: stri
   if (profile?.first_name) return profile.first_name;
   if (profile?.email) return profile.email.split('@')[0];
   return 'Account';
+}
+
+// ── Sidebar contents, shared by the permanent rail and the phone drawer ──
+
+interface SidebarContentProps {
+  /** `rail` is the always-visible desktop column; `drawer` is the phone slide-over. */
+  variant: 'rail' | 'drawer';
+  onNavigate: () => void;
+  limitedNavigation: boolean;
+  isPlatformAdmin: boolean;
+}
+
+function SidebarContent({
+  variant,
+  onNavigate,
+  limitedNavigation,
+  isPlatformAdmin,
+}: SidebarContentProps) {
+  const { pathname } = useLocation();
+  const isActive = (href: string) => pathname === href;
+
+  return (
+    <>
+      <div className="flex items-center justify-between h-16 px-5 border-b border-secondary-100 shrink-0">
+        <Link to="/" className="font-heading text-xl font-semibold text-foreground-900 cursor-pointer" onClick={onNavigate}>
+          Vowora
+        </Link>
+        {variant === 'drawer' && (
+          <button
+            onClick={onNavigate}
+            className="w-8 h-8 flex items-center justify-center rounded-md text-foreground-500 hover:bg-background-100 cursor-pointer"
+            aria-label="Close menu"
+          >
+            <i className="ri-close-line text-lg" />
+          </button>
+        )}
+      </div>
+
+      {limitedNavigation ? (
+        <nav className="flex-1 min-h-0 overflow-y-auto py-3 px-3" role="navigation" aria-label="App navigation">
+          <div className="space-y-0.5">
+            <SidebarNavLink href="/app/dashboard" icon="ri-dashboard-line" label="Dashboard" isActive={isActive('/app/dashboard')} onClick={onNavigate} />
+            <SidebarNavLink href="/app/support" icon="ri-customer-service-2-line" label="Support" isActive={isActive('/app/support')} onClick={onNavigate} />
+          </div>
+        </nav>
+      ) : isDemoMode ? (
+        <DemoSidebarNav onNavigate={onNavigate} />
+      ) : (
+        <AppSidebarNav onNavigate={onNavigate} showAdmin={isPlatformAdmin} />
+      )}
+
+      <div className="p-3 border-t border-secondary-100 shrink-0">
+        {!isDemoMode && (
+          <div className="px-3 py-1.5 mb-1 rounded-md bg-background-50 border border-background-200">
+            <div className="flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0" title="Build verified" />
+              <span className="text-[10px] font-mono text-foreground-400">{RELEASE_VERSION !== 'dev' ? `v${RELEASE_VERSION}` : 'dev build'}</span>
+            </div>
+          </div>
+        )}
+        <Link
+          to="/"
+          className="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-label text-foreground-500 hover:bg-background-100 hover:text-foreground-800 transition-colors cursor-pointer"
+          onClick={onNavigate}
+        >
+          <i className="ri-arrow-left-line text-base w-5 text-center" />
+          Back to website
+        </Link>
+        {/* Docked help pointer — the rail always shows it, the drawer from tablet width up */}
+        <div className={variant === 'rail' ? 'mt-1' : 'mt-1 hidden md:block'}>
+          <HelpPointer variant="inline" />
+        </div>
+      </div>
+    </>
+  );
 }
 
 // ── AppShell component ──
@@ -168,7 +158,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [location.pathname]);
 
-  // Track scroll position for floating toggle visibility
+  // From 1024px up the sidebar is a permanent rail, so the drawer is never needed.
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)');
+    const handle = () => {
+      if (query.matches) setSidebarOpen(false);
+    };
+    handle();
+    query.addEventListener('change', handle);
+    return () => query.removeEventListener('change', handle);
+  }, []);
+
+  // Track scroll position for the floating toggle (small screens only)
   useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 80);
@@ -177,7 +178,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Lock body scroll when sidebar is open
+  // Lock body scroll when the drawer is open
   useEffect(() => {
     if (sidebarOpen) {
       document.body.style.overflow = 'hidden';
@@ -251,14 +252,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     setMenuOpen(false);
   };
 
-  const isActive = (href: string) => location.pathname === href;
-  const isGuestActive = (base: string) =>
-    location.pathname === base || (location.pathname.startsWith('/app/guests/') && guestSubLinks.every((sl) => location.pathname !== sl.href));
-  const isBudgetActive = (base: string) =>
-    location.pathname === base || (location.pathname.startsWith('/app/budget/') && budgetSubLinks.slice(1).every((sl) => location.pathname !== sl.href));
-  const isSeatingActive = (base: string) =>
-    location.pathname === base || (location.pathname.startsWith('/app/seating/') && seatingSubLinks.slice(1).every((sl) => location.pathname !== sl.href));
-
   // ── Account display data ──
   let displayName: string;
   let displayEmail: string;
@@ -282,312 +275,49 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background-50 flex">
-      {/* Sidebar overlay */}
+      {/* Permanent sidebar rail — wide screens only, no menu button needed */}
+      <aside
+        className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-white border-r border-secondary-100 z-30"
+        aria-label="Sidebar"
+      >
+        <SidebarContent
+          variant="rail"
+          onNavigate={() => undefined}
+          limitedNavigation={limitedNavigation}
+          isPlatformAdmin={isPlatformAdmin}
+        />
+      </aside>
+
+      {/* Drawer overlay — smaller screens only */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/30 z-40"
+          className="lg:hidden fixed inset-0 bg-black/30 z-40"
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
         />
       )}
 
-      {/* Sidebar drawer with focus trap */}
+      {/* Slide-over drawer with focus trap — smaller screens only */}
       <FocusTrap
         active={sidebarOpen}
         onEscape={() => setSidebarOpen(false)}
-        className={`fixed top-0 left-0 h-full w-64 bg-white z-50 flex flex-col ${sidebarOpen ? '' : ''}`}
+        className="lg:hidden fixed top-0 left-0 h-full w-64 bg-white z-50 flex flex-col"
       >
-        <div className="flex items-center justify-between h-16 px-5 border-b border-secondary-100">
-          <Link to="/" className="font-heading text-xl font-semibold text-foreground-900 cursor-pointer" onClick={() => setSidebarOpen(false)}>
-            Vowora
-          </Link>
-          <button
-            onClick={() => setSidebarOpen(false)}
-            className="w-8 h-8 flex items-center justify-center rounded-md text-foreground-500 hover:bg-background-100 cursor-pointer"
-            aria-label="Close menu"
-          >
-            <i className="ri-close-line text-lg" />
-          </button>
-        </div>
-        <nav className="flex-1 overflow-y-auto py-3 px-3" role="navigation" aria-label="App navigation">
-          <div className="space-y-0.5">
-            {limitedNavigation ? (
-              <>
-                <SidebarNavLink href="/app/dashboard" icon="ri-dashboard-line" label="Dashboard" isActive={isActive('/app/dashboard')} onClick={() => setSidebarOpen(false)} />
-                <SidebarNavLink href="/app/support" icon="ri-customer-service-2-line" label="Support" isActive={isActive('/app/support')} onClick={() => setSidebarOpen(false)} />
-              </>
-            ) : <>
-            {/* Overview — no group label */}
-            {sidebarLinks.map((link) => (
-              <SidebarNavLink key={link.href} {...link} isActive={isActive(link.href)} onClick={() => setSidebarOpen(false)} />
-            ))}
-
-            {/* Guests & Invites section */}
-            <div className="pt-2">
-              <div className="px-3 py-1 text-xs text-foreground-400 font-label tracking-wider uppercase">Guests &amp; Invites</div>
-              {guestSubLinks.map((link) => {
-                const active = isActive(link.href) || (link.href === '/app/guests' && isGuestActive(link.href));
-                return <SidebarNavLink key={link.href} {...link} isActive={active} onClick={() => setSidebarOpen(false)} />;
-              })}
-              {invitationSubLinks.map((link) => (
-                <SidebarNavLink key={link.href} {...link} isActive={isActive(link.href)} onClick={() => setSidebarOpen(false)} />
-              ))}
-              <SidebarNavLink
-                href="/app/questions"
-                icon="ri-question-answer-line"
-                label="Guest Questions"
-                isActive={isActive('/app/questions')}
-                onClick={() => setSidebarOpen(false)}
-              />
-              <SidebarNavLink
-                href="/app/website"
-                icon="ri-layout-4-line"
-                label="Wedding Website"
-                isActive={isActive('/app/website')}
-                onClick={() => setSidebarOpen(false)}
-              />
-            </div>
-
-            {/* Budget & Vendors section */}
-            <div className="pt-2">
-              <div className="px-3 py-1 text-xs text-foreground-400 font-label tracking-wider uppercase">Budget &amp; Vendors</div>
-              {isDemoMode ? (
-                <SidebarNavLink
-                  href="/app/budget"
-                  icon="ri-money-pound-circle-line"
-                  label="Budget"
-                  isActive={isActive('/app/budget')}
-                  onClick={() => setSidebarOpen(false)}
-                />
-              ) : (
-                budgetSubLinks.map((link) => {
-                  const active = isActive(link.href) || (link.href === '/app/budget' && isBudgetActive(link.href));
-                  return <SidebarNavLink key={link.href} {...link} isActive={active} onClick={() => setSidebarOpen(false)} />;
-                })
-              )}
-            </div>
-
-            {/* Day-of Planning section */}
-            <div className="pt-2">
-              <div className="px-3 py-1 text-xs text-foreground-400 font-label tracking-wider uppercase">Day-of Planning</div>
-              <SidebarNavLink
-                href="/app/schedule"
-                icon="ri-calendar-event-line"
-                label="Schedule &amp; Events"
-                isActive={isActive('/app/schedule')}
-                onClick={() => setSidebarOpen(false)}
-              />
-              <SidebarNavLink
-                href="/app/calendar"
-                icon="ri-calendar-2-line"
-                label="Calendar"
-                isActive={isActive('/app/calendar')}
-                onClick={() => setSidebarOpen(false)}
-              />
-              <SidebarNavLink
-                href="/app/timeline"
-                icon="ri-time-line"
-                label="Day Timeline"
-                isActive={isActive('/app/timeline')}
-                onClick={() => setSidebarOpen(false)}
-              />
-              <SidebarNavLink
-                href="/app/exports"
-                icon="ri-download-cloud-2-line"
-                label="Exports"
-                isActive={isActive('/app/exports')}
-                onClick={() => setSidebarOpen(false)}
-              />
-              <SidebarNavLink href="/app/after-wedding" icon="ri-heart-line" label="After the wedding" isActive={isActive('/app/after-wedding')} onClick={() => setSidebarOpen(false)} />
-              <SidebarNavLink href="/app/support" icon="ri-customer-service-2-line" label="Support" isActive={isActive('/app/support')} onClick={() => setSidebarOpen(false)} />
-              {isDemoMode ? (
-                <>
-                  <SidebarNavLink
-                    href="/app/seating"
-                    icon="ri-layout-grid-line"
-                    label="Seating"
-                    isActive={isActive('/app/seating')}
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                  <SidebarNavLink
-                    href="/app/travel"
-                    icon="ri-map-pin-line"
-                    label="Travel"
-                    isActive={isActive('/app/travel')}
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                  <SidebarNavLink
-                    href="/app/gallery"
-                    icon="ri-gallery-line"
-                    label="Gallery"
-                    isActive={isActive('/app/gallery') || isActive('/app/gallery-control')}
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                </>
-              ) : (
-                <>
-                  {seatingSubLinks.map((link) => {
-                    const active = isActive(link.href) || (link.href === '/app/seating' && isSeatingActive(link.href));
-                    return <SidebarNavLink key={link.href} {...link} isActive={active} onClick={() => setSidebarOpen(false)} />;
-                  })}
-                  <SidebarNavLink
-                    href="/app/travel"
-                    icon="ri-map-pin-line"
-                    label="Travel"
-                    isActive={isActive('/app/travel')}
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                  <SidebarNavLink
-                    href="/app/tasks"
-                    icon="ri-calendar-check-line"
-                    label="Tasks"
-                    isActive={isActive('/app/tasks')}
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                  <SidebarNavLink
-                    href="/app/suppliers"
-                    icon="ri-contacts-book-line"
-                    label="Vendors"
-                    isActive={isActive('/app/suppliers')}
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                </>
-              )}
-            </div>
-            </>}
-
-            {/* Account — non-demo only */}
-            {!isDemoMode && (
-              <div className="pt-2">
-                <SidebarNavLink
-                  href="/app/account/profile"
-                  icon="ri-user-line"
-                  label="My Profile"
-                  isActive={isActive('/app/account/profile')}
-                  onClick={() => setSidebarOpen(false)}
-                />
-                {!limitedNavigation && <SidebarNavLink
-                  href="/app/collaborators"
-                  icon="ri-team-line"
-                  label="Collaborators"
-                  isActive={isActive('/app/collaborators')}
-                  onClick={() => setSidebarOpen(false)}
-                />}
-                <SidebarNavLink
-                  href="/app/account/security"
-                  icon="ri-shield-user-line"
-                  label="Account Security"
-                  isActive={isActive('/app/account/security')}
-                  onClick={() => setSidebarOpen(false)}
-                />
-                <SidebarNavLink
-                  href="/app/account/privacy"
-                  icon="ri-shield-check-line"
-                  label="Privacy &amp; Data"
-                  isActive={isActive('/app/account/privacy')}
-                  onClick={() => setSidebarOpen(false)}
-                />
-                <div className="border-t border-secondary-100 my-1" />
-                {isPlatformAdmin && <>
-                {/* Product Insights group */}
-                <div className="pt-1">
-                  <div className="px-3 py-1 text-xs text-foreground-400 font-label tracking-wider uppercase">Product Insights</div>
-                  <SidebarNavLink
-                    href="/app/admin/analytics"
-                    icon="ri-line-chart-line"
-                    label="Analytics"
-                    isActive={isActive('/app/admin/analytics')}
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                  <SidebarNavLink
-                    href="/app/admin/feedback"
-                    icon="ri-feedback-line"
-                    label="Feedback"
-                    isActive={isActive('/app/admin/feedback')}
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                  <SidebarNavLink
-                    href="/app/admin/improvements"
-                    icon="ri-rocket-line"
-                    label="Improvements"
-                    isActive={isActive('/app/admin/improvements')}
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                </div>
-                <div className="border-t border-secondary-100 my-1" />
-                {/* Data Protection group */}
-                <div className="pt-1">
-                  <div className="px-3 py-1 text-xs text-foreground-400 font-label tracking-wider uppercase">Data Protection</div>
-                  <SidebarNavLink
-                    href="/app/admin/backups"
-                    icon="ri-database-2-line"
-                    label="Backups"
-                    isActive={isActive('/app/admin/backups')}
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                  <SidebarNavLink
-                    href="/app/admin/recovery"
-                    icon="ri-restart-line"
-                    label="Recovery"
-                    isActive={isActive('/app/admin/recovery')}
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                  <SidebarNavLink
-                    href="/app/admin/data-protection"
-                    icon="ri-shield-check-line"
-                    label="Data Protection"
-                    isActive={isActive('/app/admin/data-protection')}
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                </div>
-                <div className="border-t border-secondary-100 my-1" />
-                {/* Performance */}
-                <SidebarNavLink
-                  href="/app/admin/performance"
-                  icon="ri-speed-up-line"
-                  label="Performance"
-                  isActive={isActive('/app/admin/performance')}
-                  onClick={() => setSidebarOpen(false)}
-                />
-                <SidebarNavLink
-                  href="/app/admin/operations"
-                  icon="ri-pulse-line"
-                  label="Operations"
-                  isActive={isActive('/app/admin/operations') || location.pathname.startsWith('/app/admin/')}
-                  onClick={() => setSidebarOpen(false)}
-                />
-                </>}
-              </div>
-            )}
-          </div>
-        </nav>
-        <div className="p-3 border-t border-secondary-100">
-          {!isDemoMode && (
-            <div className="px-3 py-1.5 mb-1 rounded-md bg-background-50 border border-background-200">
-              <div className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0" title="Build verified" />
-                <span className="text-[10px] font-mono text-foreground-400">{RELEASE_VERSION !== 'dev' ? `v${RELEASE_VERSION}` : 'dev build'}</span>
-              </div>
-            </div>
-          )}
-          <Link
-            to="/"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-label text-foreground-500 hover:bg-background-100 hover:text-foreground-800 transition-colors cursor-pointer"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <i className="ri-arrow-left-line text-base w-5 text-center" />
-            Back to website
-          </Link>
-        </div>
+        <SidebarContent
+          variant="drawer"
+          onNavigate={() => setSidebarOpen(false)}
+          limitedNavigation={limitedNavigation}
+          isPlatformAdmin={isPlatformAdmin}
+        />
       </FocusTrap>
 
       {/* Main content area */}
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Top bar */}
         <header className="sticky top-0 z-20 h-16 bg-white border-b border-secondary-100 flex items-center px-4 md:px-6">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="w-8 h-8 flex items-center justify-center rounded-md text-foreground-500 hover:bg-background-100 hover:text-primary-500 cursor-pointer mr-3 transition-colors"
+            className="lg:hidden w-8 h-8 flex items-center justify-center rounded-md text-foreground-500 hover:bg-background-100 hover:text-primary-500 cursor-pointer mr-3 transition-colors"
             aria-label="Open menu"
           >
             <i className="ri-menu-line text-lg" />
@@ -825,11 +555,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {/* Demo guide helper (demo mode only) */}
         <DemoGuide />
 
-        {/* Floating sidebar toggle — visible when scrolled past header */}
+        {/* "What's this?" pointer — floats on phones, docks in the rail above */}
+        <div className="md:hidden">
+          <HelpPointer />
+        </div>
+
+        {/* Floating sidebar toggle — small screens only, once scrolled past the header */}
         {!sidebarOpen && (
           <button
             onClick={() => setSidebarOpen(true)}
-            className={`fixed left-0 top-1/2 -translate-y-1/2 z-30 w-9 h-12 flex items-center justify-center bg-white border border-secondary-200 border-l-0 rounded-r-lg text-foreground-400 hover:text-primary-500 hover:bg-background-50 cursor-pointer transition-all duration-300 shadow-sm ${
+            className={`lg:hidden fixed left-0 top-1/2 -translate-y-1/2 z-30 w-9 h-12 flex items-center justify-center bg-white border border-secondary-200 border-l-0 rounded-r-lg text-foreground-400 hover:text-primary-500 hover:bg-background-50 cursor-pointer transition-all duration-300 shadow-sm ${
               scrolled ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-2 pointer-events-none'
             }`}
             aria-label="Open sidebar menu"

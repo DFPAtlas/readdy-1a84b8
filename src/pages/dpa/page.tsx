@@ -22,16 +22,7 @@ export default function DPAPage() {
           <PublicBreadcrumbs items={dpaBreadcrumbs} className="mb-5" />
           <span className="section-label">Legal</span>
           <h1 className="font-heading text-4xl md:text-5xl text-foreground-900 mt-3 mb-2">Data Processing Addendum</h1>
-          <p className="text-sm text-foreground-500 mb-10">Last updated: July 2026</p>
-
-          <div className="card-default mb-8">
-            <p className="text-sm text-foreground-600 italic">
-              <strong>Review note for legal counsel:</strong> This is an outline of the Data Processing Addendum that Vowora would
-              enter into with business customers who require one. The full DPA must be drafted or reviewed by a qualified data-protection
-              lawyer to reflect the actual data flows, security measures and subprocessing arrangements in place. This outline
-              describes the intended scope and is not a binding agreement.
-            </p>
-          </div>
+          <p className="text-sm text-foreground-500 mb-10">Last updated: December 2026</p>
 
           <div className="prose prose-sm max-w-none text-foreground-700 space-y-6">
             <section>

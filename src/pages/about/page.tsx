@@ -55,7 +55,7 @@ export default function AboutPage() {
                 <div className="bg-white border border-secondary-100 rounded-xl overflow-hidden w-full max-w-lg">
                   <div className="aspect-[4/3] bg-background-100 relative">
                     <video
-                      src="https://storage.readdy-site.link/project_files/db465b55-2978-4a6e-8202-84a3a77c69f8/b381bfa0-1731-4baf-b576-e92f1c9d1bd8_Firefly-want-a-image-of-a-county-side-hotel-in-the-uk-404914.mp4"
+                      src="https://storage.helloreaddy.io/project_files/db465b55-2978-4a6e-8202-84a3a77c69f8/b14038b3-2a9f-4956-b33b-253bd7c00947_vowora-about-hero.mp4"
                       autoPlay
                       muted
                       loop

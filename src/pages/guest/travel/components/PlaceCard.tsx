@@ -10,7 +10,7 @@ interface PlaceCardProps {
 const PLACE_TYPE_LABELS: Record<string, { label: string; icon: string }> = {
   venue: { label: 'Venue', icon: 'ri-building-line' },
   hotel: { label: 'Hotel', icon: 'ri-hotel-line' },
-  food_drink: { label: 'Food &amp; Drink', icon: 'ri-restaurant-line' },
+  food_drink: { label: 'Food & Drink', icon: 'ri-restaurant-line' },
   parking: { label: 'Parking', icon: 'ri-car-line' },
   transport: { label: 'Transport', icon: 'ri-train-line' },
   attraction: { label: 'Attraction', icon: 'ri-landscape-line' },

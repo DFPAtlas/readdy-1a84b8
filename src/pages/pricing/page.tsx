@@ -250,6 +250,9 @@ export default function PricingPage() {
                 );
               })}
             </div>
+            <p className="mt-6 text-center text-xs text-foreground-400">
+              All prices are in pounds sterling. No VAT is charged.
+            </p>
           </div>
         </section>
 

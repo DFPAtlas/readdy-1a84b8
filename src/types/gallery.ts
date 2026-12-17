@@ -98,6 +98,7 @@ export interface GalleryModerationRules {
   manual_approval_required: boolean;
   auto_approve_trusted_guests: boolean;
   auto_add_to_wall: boolean;
+  auto_post_shared_uploads: boolean;
   allow_reporting: boolean;
   blocked_labels: string[] | null;
   provider_config: Record<string, unknown> | null;

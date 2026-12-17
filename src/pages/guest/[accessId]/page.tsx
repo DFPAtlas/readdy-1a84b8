@@ -188,7 +188,7 @@ export default function GuestHomePage() {
               <CardHeader
                 icon="ri-check-double-line"
                 iconBg="bg-accent-50 text-accent-600"
-                title="RSVP &amp; Details"
+                title="RSVP & Details"
                 badge={(() => {
                   const r = data.rsvp_responses?.[data.recipients[0]?.guest_id];
                   if (r?.submitted_at && !r.is_draft) {

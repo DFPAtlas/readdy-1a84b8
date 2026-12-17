@@ -22,15 +22,7 @@ export default function ContentRulesPage() {
           <PublicBreadcrumbs items={contentRulesBreadcrumbs} className="mb-5" />
           <span className="section-label">Legal</span>
           <h1 className="font-heading text-4xl md:text-5xl text-foreground-900 mt-3 mb-2">Community &amp; Content Rules</h1>
-          <p className="text-sm text-foreground-500 mb-10">Last updated: July 2026</p>
-
-          <div className="card-default mb-8">
-            <p className="text-sm text-foreground-600 italic">
-              <strong>Review note for legal counsel:</strong> These rules govern user-generated content on the Vowora platform.
-              The scope, definitions of prohibited content, enforcement process and jurisdictional references should be reviewed
-              for completeness and compliance with applicable law including the UK Online Safety Act.
-            </p>
-          </div>
+          <p className="text-sm text-foreground-500 mb-10">Last updated: December 2026</p>
 
           <div className="prose prose-sm max-w-none text-foreground-700 space-y-6">
             <section>
