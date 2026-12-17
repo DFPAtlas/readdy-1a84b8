@@ -51,6 +51,52 @@ export function uploadWindow(
   return "open";
 }
 
+// ── Videos through the shared link ──────────────────────────────────────────
+// Videos go straight from the phone to storage with a one-time signed upload URL
+// (start_video), then are checked and registered (finish_video). They skip the
+// safety scan and always wait for the couple or the wall monitor.
+export const SHARED_VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
+/** Hard ceiling for one video, regardless of the couple's own limit. */
+export const SHARED_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
+/** Default and hard maximum video length in seconds. */
+export const SHARED_VIDEO_DEFAULT_SECONDS = 60;
+export const SHARED_VIDEO_MAX_SECONDS = 180;
+/** Videos allowed per device, per wedding, per hour. */
+export const SHARED_VIDEO_DEVICE_LIMIT = 5;
+
+export function maxVideoBytes(coupleLimit: unknown): number {
+  const n = Number(coupleLimit);
+  return n > 0 ? Math.min(n, SHARED_VIDEO_MAX_BYTES) : SHARED_VIDEO_MAX_BYTES;
+}
+
+export function maxVideoSeconds(coupleLimit: unknown): number {
+  const n = Number(coupleLimit);
+  return n > 0 ? Math.min(Math.floor(n), SHARED_VIDEO_MAX_SECONDS) : SHARED_VIDEO_DEFAULT_SECONDS;
+}
+
+/** MP4/MOV: "ftyp" at byte 4 ("qt  " brand = QuickTime). WebM: EBML header 1A 45 DF A3. */
+export function sniffVideoType(bytes: Uint8Array): (typeof SHARED_VIDEO_TYPES)[number] | null {
+  if (bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+    const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+    return brand === "qt  " ? "video/quicktime" : "video/mp4";
+  }
+  if (bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return "video/webm";
+  return null;
+}
+
+/** Paths handed out by start_video: galleries/<wedding>/<album>/<uuid>.<mp4|mov|webm> */
+export function sharedVideoPath(weddingId: string, albumId: string, id: string, type: string): string {
+  const ext = type === "video/quicktime" ? "mov" : type === "video/webm" ? "webm" : "mp4";
+  return `galleries/${weddingId}/${albumId}/${id}.${ext}`;
+}
+
+export function validSharedVideoPath(path: unknown, weddingId: string, albumId: string): path is string {
+  if (typeof path !== "string") return false;
+  const prefix = `galleries/${weddingId}/${albumId}/`;
+  return path.startsWith(prefix) &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(mp4|mov|webm)$/.test(path.slice(prefix.length));
+}
+
 /** Checks the file's real signature rather than trusting its declared type. */
 export function sniffImageType(bytes: Uint8Array): (typeof SHARED_UPLOAD_TYPES)[number] | null {
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";

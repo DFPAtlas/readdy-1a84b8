@@ -59,6 +59,7 @@ secureServe(async (req) => {
       .eq("moderation_status", "approved")
       .eq("wall_visible", true)
       .eq("publication_status", "published")
+      .or("mime_type.like.image/*,mime_type.like.video/*")
       .order("wall_added_at", { ascending: false })
       .limit(200);
     if (error) throw error;

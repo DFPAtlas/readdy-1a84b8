@@ -192,7 +192,13 @@ secureServe(async (req: Request) => {
           plan_key: planKey,
         },
         trial_period_days: trialEligible ? plan.trial_days || undefined : undefined,
+        // No card needed to start a trial. If no card has been added by the end of the
+        // trial, the subscription ends and the wedding drops back to the Free plan.
+        trial_settings: trialEligible && plan.trial_days
+          ? { end_behavior: { missing_payment_method: 'cancel' } }
+          : undefined,
       },
+      payment_method_collection: trialEligible && plan.trial_days ? 'if_required' : 'always',
       success_url: successUrl,
       cancel_url: cancelUrl,
       metadata: {
