@@ -35,7 +35,9 @@ async function readFunctionError(error: unknown, data: unknown): Promise<string 
     }
   }
 
-  return shortErrorMessage((error as { message?: unknown } | null)?.message);
+  // The client's own error text (e.g. "Edge Function returned a non-2xx status code")
+  // is technical, so the caller shows the friendly fallback instead.
+  return null;
 }
 
 export default function ContactPage() {
