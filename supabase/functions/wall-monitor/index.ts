@@ -25,7 +25,6 @@ import { secureServe } from "../_shared/httpSecurity.ts";
 type Db = SupabaseClient;
 const TOKEN = /^[a-f0-9]{64}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NEEDS_DECISION = ["held", "awaiting_review"];
 // held/awaiting_review, plus guest videos that skipped the scan and are still "pending"
 const NEEDS_DECISION_FILTER = "moderation_status.in.(held,awaiting_review),and(moderation_status.eq.pending,scan_status.eq.skipped)";
 const EMAIL = /^[^\s@<>()",;]{1,64}@[^\s@<>()",;]{1,190}\.[a-z]{2,24}$/i;
