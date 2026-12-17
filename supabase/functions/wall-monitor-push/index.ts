@@ -2,7 +2,7 @@
 // photo or video starts waiting for the wall monitor. Sends a push alert to every
 // phone signed up with the Vowora app for that wedding (Expo push service).
 //
-// POST JSON { wedding_id, asset_id }  with header x-push-secret
+// POST JSON { wedding_id, asset_id }  with header x-push-secret (checked against Vault)
 // At most one alert per wedding every 20 seconds; the app shows the full count.
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { secureServe } from "../_shared/httpSecurity.ts";
@@ -13,25 +13,17 @@ const THROTTLE_SECONDS = 20;
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-function sameSecret(a: string, b: string): boolean {
-  if (!a || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 secureServe(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  const expected = Deno.env.get("WALL_MONITOR_PUSH_SECRET") ?? "";
-  if (!expected || !sameSecret(req.headers.get("x-push-secret") ?? "", expected)) {
-    return json({ error: "Forbidden" }, 403);
-  }
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const secret = (req.headers.get("x-push-secret") ?? "").slice(0, 200);
+  const { data: allowed } = await db.rpc("check_wall_monitor_push_secret", { p_secret: secret });
+  if (allowed !== true) return json({ error: "Forbidden" }, 403);
 
   const body = await req.json().catch(() => ({}));
   const weddingId = body?.wedding_id;
   if (typeof weddingId !== "string" || !UUID.test(weddingId)) return json({ error: "Unknown wedding" }, 400);
 
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   try {
     // Claim the throttle slot atomically; if another alert went out recently, stop.
     const since = new Date(Date.now() - THROTTLE_SECONDS * 1000).toISOString();
@@ -92,4 +84,4 @@ secureServe(async (req: Request) => {
     console.error("wall-monitor-push error:", error instanceof Error ? error.message : String(error));
     return json({ error: "Could not send the alert" }, 503);
   }
-});
+}, { cors: false }); // server-to-server only: never called from a browser

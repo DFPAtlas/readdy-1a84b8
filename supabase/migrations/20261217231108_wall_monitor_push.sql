@@ -2,11 +2,11 @@
 -- When a guest photo or video starts waiting for the monitor's decision, the
 -- database asks the wall-monitor-push Edge Function to beep the monitor's phone.
 --
--- Setup outside this file (values never live in the repo):
---   1. Vault secret "wall_monitor_push_secret" holding a long random string:
---        select vault.create_secret('<random>', 'wall_monitor_push_secret');
---   2. The same value as the Edge Function secret WALL_MONITOR_PUSH_SECRET.
--- Until both exist the trigger does nothing, so uploads are never blocked.
+-- Setup outside this file (the value never lives in the repo): a Vault secret
+-- "wall_monitor_push_secret" holding a long random string:
+--   select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'wall_monitor_push_secret');
+-- The trigger sends it; the function checks it with check_wall_monitor_push_secret.
+-- Until it exists the trigger does nothing, so uploads are never blocked.
 
 create extension if not exists pg_net with schema extensions;
 
@@ -62,3 +62,14 @@ drop trigger if exists notify_wall_monitor on public.gallery_assets;
 create trigger notify_wall_monitor
   after insert or update of moderation_status, scan_status on public.gallery_assets
   for each row execute function vowora_private.notify_wall_monitor();
+
+-- The push function checks the trigger's secret here, so it lives only in Vault.
+create or replace function public.check_wall_monitor_push_secret(p_secret text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce(length(p_secret) >= 32, false) and exists (
+    select 1 from vault.decrypted_secrets
+    where name = 'wall_monitor_push_secret' and decrypted_secret = p_secret
+  );
+$$;
+revoke all on function public.check_wall_monitor_push_secret(text) from public, anon, authenticated;
+grant execute on function public.check_wall_monitor_push_secret(text) to service_role;
