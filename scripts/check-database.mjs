@@ -45,7 +45,18 @@ create function auth.role() returns text language sql stable as $$ select coales
       "utf8",
     );
     try {
-      await db.exec(sql);
+      // PGlite has no pg_net extension or Supabase Vault. Swap in a stub
+      // net.http_post and an empty vault.decrypted_secrets so migrations that
+      // use them (wall monitor push) still apply in this check.
+      await db.exec(
+        sql.replace(
+          /create extension if not exists pg_net[^;]*;/gi,
+          () => `create schema if not exists net;
+create schema if not exists vault;
+create table if not exists vault.decrypted_secrets(name text, decrypted_secret text);
+create or replace function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds integer default 5000) returns bigint language sql as $$ select 0::bigint $$;`,
+        ),
+      );
     } catch (error) {
       console.error(file + ": " + error.message);
       process.exit(1);
