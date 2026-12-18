@@ -50,7 +50,7 @@ export default function PricingPage() {
             name: 'Is there a free trial?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Essential, Complete, and Luxury plans come with a 14-day free trial. You can cancel anytime during the trial and will not be charged.',
+              text: 'Essential, Complete and Luxury plans come with a 14-day free trial, and you don\'t need a card to start. If you haven\'t added a card by day 14, your wedding moves to the Free plan and you won\'t be charged.',
             },
           },
           {
@@ -299,7 +299,7 @@ export default function PricingPage() {
               {[
                 { q: 'Can I switch plans later?', a: 'Yes, you can upgrade or downgrade at any time. When upgrading, you get immediate access to new features. When downgrading, changes take effect at the end of your billing period.' },
                 { q: 'What happens to my data if I downgrade?', a: 'Your data is always safe. If you exceed a plan limit after downgrading, existing data remains accessible but you may not be able to add more until you upgrade again.' },
-                { q: 'Is there a free trial?', a: 'Essential, Complete, and Luxury plans come with a 14-day free trial. You can cancel anytime during the trial and won\'t be charged.' },
+                { q: 'Is there a free trial?', a: 'Essential, Complete and Luxury plans come with a 14-day free trial, and you don\'t need a card to start. If you haven\'t added a card by day 14, your wedding moves to the Free plan and you won\'t be charged.' },
                 { q: 'How does billing work?', a: 'All payments are processed securely through Stripe. You\'ll be billed monthly and can view your invoices anytime from your billing dashboard.' },
                 { q: 'Can I get a refund?', a: 'We don\'t offer refunds for partial months, but you can cancel anytime and keep access until the end of your billing period.' },
               ].map((faq, i) => (

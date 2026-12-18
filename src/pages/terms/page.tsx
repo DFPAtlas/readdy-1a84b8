@@ -149,7 +149,10 @@ export default function TermsPage() {
               </p>
               <h3 className="font-label text-sm font-semibold text-foreground-900 mt-4 mb-2">6.4 Free trials</h3>
               <p className="text-sm leading-relaxed">
-                Some plans include a 14-day free trial. You can cancel at any time during the trial and you won&rsquo;t be charged.
+                Essential, Complete and Luxury plans include a 14-day free trial. You don&rsquo;t need to add a card to start
+                a trial. If you haven&rsquo;t added a payment card by the end of day 14, your paid features end and your wedding
+                moves to the Free plan; nothing you&rsquo;ve created is deleted and you won&rsquo;t be charged. If you add a card
+                during the trial, you&rsquo;ll be charged when the trial ends unless you cancel before then.
               </p>
             </section>
 
