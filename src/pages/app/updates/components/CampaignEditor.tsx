@@ -207,7 +207,7 @@ export default function CampaignEditor({ templates, initialData, onSave, onClose
                     <div className="grid grid-cols-3 gap-3">
                       <div>
                         <label className="block text-xs font-label font-medium text-foreground-700 mb-1.5">Sender name</label>
-                        <input type="text" value={form.sender_name} onChange={(e) => updateField('sender_name', e.target.value)} placeholder="Emma &amp; James" className="input-field" />
+                        <input type="text" value={form.sender_name} onChange={(e) => updateField('sender_name', e.target.value)} placeholder="Emma & James" className="input-field" />
                       </div>
                       <div>
                         <label className="block text-xs font-label font-medium text-foreground-700 mb-1.5">Sender email</label>

@@ -112,3 +112,13 @@ verify_jwt = false
 
 [functions.wedding-sitemap]
 verify_jwt = false
+
+[functions.wall-monitor]
+verify_jwt = false
+
+# Called only by the notify_wall_monitor database trigger, checked with x-push-secret.
+[functions.wall-monitor-push]
+verify_jwt = false
+
+[functions.contact-submit]
+verify_jwt = false

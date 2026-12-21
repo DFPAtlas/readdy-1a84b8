@@ -86,7 +86,7 @@ export default function FeaturesPage() {
     title: 'Wedding Planning Features & Tools for Couples — Vowora',
     description: 'Explore Vowora features: wedding website builder, guest list and households, digital invitations, RSVP collection, updates and collaborators — in one workspace.',
     path: '/features',
-    image: 'https://readdy.ai/api/search-image?query=Serene%20overhead%20workspace%20scene%20with%20a%20tidy%20planner%2C%20cream%20notebook%2C%20sage%20green%20ceramic%20mug%2C%20dried%20flowers%20and%20a%20tablet%20showing%20abstract%20soft%20charts%2C%20warm%20natural%20daylight%2C%20minimal%20calm%20aesthetic%2C%20muted%20cream%20and%20terracotta%20tones%2C%20no%20readable%20text%2C%20high%20detail%2C%20editorial%20photography%2C%20landscape%20composition&width=1200&height=630&seq=og-features-2026-b2&orientation=landscape',
+    image: 'https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/seo-features-share.jpg',
     imageAlt: 'Vowora features — calm overhead planning workspace with planner, mug and tablet',
     keywords: 'wedding planning features, wedding website builder, guest list management, digital invitations, RSVP collection',
     breadcrumbs: featuresBreadcrumbs,
@@ -131,7 +131,7 @@ export default function FeaturesPage() {
                 <div className="bg-white border border-secondary-100 rounded-xl overflow-hidden">
                   <div className="aspect-[4/3] bg-background-100 relative">
                     <video
-                      src="https://storage.readdy-site.link/project_files/db465b55-2978-4a6e-8202-84a3a77c69f8/6fb55303-f8ac-4954-871d-d4f8a26c29ae_Firefly-want-a-image-of-a-county-side-hotel-in-the-uk-with-a-white-filter-over-lay-404914.mp4"
+                      src="https://storage.helloreaddy.io/project_files/db465b55-2978-4a6e-8202-84a3a77c69f8/3c05359f-aa19-402a-bc3c-aa6aabf77f9a_vowora-countryside-hero.mp4"
                       autoPlay
                       muted
                       loop

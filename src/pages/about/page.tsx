@@ -10,7 +10,7 @@ export default function AboutPage() {
     title: 'About Vowora — Calm, Thoughtful Wedding Planning for Couples',
     description: 'Vowora was built for the couples behind every celebration: one calm, beautiful space to plan your wedding, keep guests informed and protect their privacy.',
     path: '/about',
-    image: 'https://readdy.ai/api/search-image?query=Dreamy%20English%20countryside%20hotel%20at%20golden%20hour%20with%20honey-stone%20facade%2C%20climbing%20roses%2C%20manicured%20garden%20and%20soft%20misty%20light%2C%20warm%20earthy%20tones%20of%20cream%2C%20sage%20and%20terracotta%2C%20romantic%20calm%20wedding%20venue%20mood%2C%20no%20people%2C%20high%20detail%2C%20editorial%20travel%20photography%2C%20landscape%20composition&width=1200&height=630&seq=og-about-2026-c3&orientation=landscape',
+    image: 'https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/seo-about-share.jpg',
     imageAlt: 'About Vowora — a calm English countryside wedding venue at golden hour',
     keywords: 'about Vowora, wedding planning platform, wedding technology, calm wedding planning',
     breadcrumbs: aboutBreadcrumbs,
@@ -55,7 +55,7 @@ export default function AboutPage() {
                 <div className="bg-white border border-secondary-100 rounded-xl overflow-hidden w-full max-w-lg">
                   <div className="aspect-[4/3] bg-background-100 relative">
                     <video
-                      src="https://storage.readdy-site.link/project_files/db465b55-2978-4a6e-8202-84a3a77c69f8/b381bfa0-1731-4baf-b576-e92f1c9d1bd8_Firefly-want-a-image-of-a-county-side-hotel-in-the-uk-404914.mp4"
+                      src="https://storage.helloreaddy.io/project_files/db465b55-2978-4a6e-8202-84a3a77c69f8/b14038b3-2a9f-4956-b33b-253bd7c00947_vowora-about-hero.mp4"
                       autoPlay
                       muted
                       loop

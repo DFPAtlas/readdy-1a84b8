@@ -14,7 +14,7 @@ export const FAQ_CATEGORY_CONFIG: Record<FaqCategory, { label: string; icon: str
   accommodation: { label: 'Accommodation', icon: 'ri-hotel-line' },
   parking: { label: 'Parking', icon: 'ri-car-line' },
   accessibility: { label: 'Accessibility', icon: 'ri-wheelchair-line' },
-  food: { label: 'Food &amp; drink', icon: 'ri-restaurant-line' },
+  food: { label: 'Food & drink', icon: 'ri-restaurant-line' },
   gifts: { label: 'Gifts', icon: 'ri-gift-line' },
   photos: { label: 'Photos', icon: 'ri-camera-line' },
   timings: { label: 'Timings', icon: 'ri-time-line' },

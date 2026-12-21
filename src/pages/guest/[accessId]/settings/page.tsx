@@ -236,12 +236,12 @@ export default function GuestSettingsPage() {
       </SettingsSection>
 
       {/* Language & Timezone */}
-      <SettingsSection icon="ri-global-line" title="Language &amp; time zone" description="Set your preferred language and time zone.">
+      <SettingsSection icon="ri-global-line" title="Language & time zone" description="Set your preferred language and time zone.">
         <LocalePanel prefs={prefs} onUpdate={handleLocaleUpdate} saving={saving} />
       </SettingsSection>
 
       {/* Privacy */}
-      <SettingsSection icon="ri-shield-keyhole-line" title="Privacy &amp; data" description="Manage your data and privacy preferences.">
+      <SettingsSection icon="ri-shield-keyhole-line" title="Privacy & data" description="Manage your data and privacy preferences.">
         <div className="space-y-6">
           <DataOverview profile={profile} />
           <PrivacyActions

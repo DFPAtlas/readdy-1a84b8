@@ -334,7 +334,9 @@ test('a partner can choose a wedding and switch to a read-only viewer dashboard'
   await expect(page.getByRole('button', { name: /Manage guests|Edit wedding details|Send invitations|Create design/ })).toHaveCount(0);
   await page.reload();
   await expect(viewer).toBeVisible();
-  await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+  // On large screens the sidebar is always shown and the menu button is hidden.
+  const openMenu = page.getByRole('button', { name: 'Open menu', exact: true });
+  if (await openMenu.isVisible()) await openMenu.click();
   const nav = page.getByRole('navigation', { name: 'App navigation' });
   await expect(nav).toBeVisible();
   await expect(nav.locator('a[href^="/app/guests"], a[href^="/app/invitations"], a[href="/app/exports"]')).toHaveCount(0);

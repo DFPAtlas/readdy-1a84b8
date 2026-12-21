@@ -77,7 +77,7 @@ export default function TravelConciergePage() {
                 <div className="bg-white border border-secondary-100 rounded-xl overflow-hidden">
                   <div className="aspect-[4/3] bg-background-100 relative">
                     <video
-                      src="https://storage.readdy-site.link/project_files/db465b55-2978-4a6e-8202-84a3a77c69f8/6fb55303-f8ac-4954-871d-d4f8a26c29ae_Firefly-want-a-image-of-a-county-side-hotel-in-the-uk-with-a-white-filter-over-lay-404914.mp4"
+                      src="https://storage.helloreaddy.io/project_files/db465b55-2978-4a6e-8202-84a3a77c69f8/3c05359f-aa19-402a-bc3c-aa6aabf77f9a_vowora-countryside-hero.mp4"
                       autoPlay
                       muted
                       loop

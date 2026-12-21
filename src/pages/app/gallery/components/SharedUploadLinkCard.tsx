@@ -14,6 +14,7 @@ interface Props {
   weddingId: string;
   albums: GalleryAdminAlbum[];
   showToast: (msg: string) => void;
+  onFirstLinkCreated?: () => Promise<void>;
 }
 
 /**
@@ -21,7 +22,7 @@ interface Props {
  * scan (on the live wall or a printed card). Photos sent through it always wait in
  * the moderation queue.
  */
-export default function SharedUploadLinkCard({ weddingId, albums, showToast }: Props) {
+export default function SharedUploadLinkCard({ weddingId, albums, showToast, onFirstLinkCreated }: Props) {
   const [link, setLink] = useState<LinkRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -37,16 +38,19 @@ export default function SharedUploadLinkCard({ weddingId, albums, showToast }: P
 
   useEffect(() => { load(); }, [load]);
 
-  const save = async (changes: Partial<Pick<LinkRow, 'album_id' | 'enabled'>>, done: string) => {
+  const save = async (changes: Partial<Pick<LinkRow, 'album_id' | 'enabled'>>, done: string): Promise<boolean> => {
     setBusy(true);
+    const isFirstLink = !link;
     const query = link
       ? supabase.from('gallery_shared_upload_links').update(changes).eq('wedding_id', weddingId)
       : supabase.from('gallery_shared_upload_links').insert({ wedding_id: weddingId, album_id: usableAlbums[0]?.id ?? null, enabled: true, ...changes });
     const { error } = await query;
     setBusy(false);
-    if (error) { showToast(error.message.includes('Upgrade') ? error.message : 'Could not update the photo link'); return; }
+    if (error) { showToast(error.message.includes('Upgrade') ? error.message : 'Could not update the photo link'); return false; }
     showToast(done);
     await load();
+    if (isFirstLink && onFirstLinkCreated) await onFirstLinkCreated();
+    return true;
   };
 
   const replaceLink = async () => {
@@ -76,7 +80,7 @@ export default function SharedUploadLinkCard({ weddingId, albums, showToast }: P
   };
 
   return (
-    <div className="bg-white border border-secondary-100 rounded-xl p-5">
+    <div data-help="gallery-qr-link" className="bg-white border border-secondary-100 rounded-xl p-5">
       <h3 className="font-heading text-base font-semibold text-foreground-900 mb-1">Shared photo upload link</h3>
       <p className="text-xs text-foreground-500 mb-4">
         One QR code anyone at the wedding can scan to send you photos — show it on the live wall or print it on table cards.

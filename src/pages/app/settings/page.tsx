@@ -596,11 +596,11 @@ function GuestPortalSection({ weddingId }: { weddingId: string | null }) {
       <SettingsCard title="Visible sections" description="Choose which sections guests can see in their portal">
         <div className="divide-y divide-secondary-100">
           <Toggle enabled={settings.galleryEnabled} onChange={(v) => update('galleryEnabled', v)} label="Photo gallery" description="Wedding photo gallery for guests to browse and contribute" />
-          <Toggle enabled={settings.itineraryEnabled} onChange={(v) => update('itineraryEnabled', v)} label="Itinerary &amp; schedule" description="Ceremony, reception, and event timeline" />
+          <Toggle enabled={settings.itineraryEnabled} onChange={(v) => update('itineraryEnabled', v)} label="Itinerary & schedule" description="Ceremony, reception, and event timeline" />
           <Toggle enabled={settings.registryEnabled} onChange={(v) => update('registryEnabled', v)} label="Gift registry" description="Let guests browse and contribute to your registry" />
-          <Toggle enabled={settings.travelEnabled} onChange={(v) => update('travelEnabled', v)} label="Travel &amp; local guide" description="Accommodation, transport, and local recommendations" />
+          <Toggle enabled={settings.travelEnabled} onChange={(v) => update('travelEnabled', v)} label="Travel & local guide" description="Accommodation, transport, and local recommendations" />
           <Toggle enabled={settings.seatingEnabled} onChange={(v) => update('seatingEnabled', v)} label="Seating plan" description="Guests can find their table assignment" />
-          <Toggle enabled={settings.updatesEnabled} onChange={(v) => update('updatesEnabled', v)} label="Updates &amp; messages" description="Wedding announcements and messages" />
+          <Toggle enabled={settings.updatesEnabled} onChange={(v) => update('updatesEnabled', v)} label="Updates & messages" description="Wedding announcements and messages" />
         </div>
       </SettingsCard>
 
@@ -1275,7 +1275,7 @@ function DemoTabContent({ tab, wedding }: { tab: SettingsTab; wedding: NonNullab
       );
     case 'billing':
       return (
-        <SettingsCard title="Billing &amp; subscription">
+        <SettingsCard title="Billing & subscription">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <span className="px-2.5 py-1 rounded-lg text-xs font-label font-semibold bg-primary-100 text-primary-700">Free</span>

@@ -189,7 +189,7 @@ export default function MediaTab({
           <button onClick={() => { setSelectMode(!selectMode); setSelectedIds(new Set()); }} className={`w-8 h-8 flex items-center justify-center rounded-lg cursor-pointer ${selectMode ? 'bg-primary-100 text-primary-600' : 'text-foreground-400 hover:bg-background-100'}`}>
             <i className="ri-checkbox-multiple-line" />
           </button>
-          <button onClick={() => { setShowUpload(true); if (albums.length > 0) setUploadAlbumId(albums[0].id); }} className="ml-2 px-3 py-2 rounded-lg bg-primary-500 text-background-50 text-xs font-label font-medium hover:bg-primary-600 cursor-pointer whitespace-nowrap transition-colors">
+          <button onClick={() => { setShowUpload(true); if (albums.length > 0) setUploadAlbumId(albums[0].id); }} data-help="gallery-upload" className="ml-2 px-3 py-2 rounded-lg bg-primary-500 text-background-50 text-xs font-label font-medium hover:bg-primary-600 cursor-pointer whitespace-nowrap transition-colors">
             <i className="ri-upload-cloud-2-line mr-1" />Upload
           </button>
         </div>
@@ -205,7 +205,7 @@ export default function MediaTab({
           </div>
           <p className="text-sm text-foreground-500 mb-2">No media found</p>
           <p className="text-xs text-foreground-400 mb-4">Upload your first wedding photos to get started.</p>
-          <button onClick={() => setShowUpload(true)} className="px-4 py-2 rounded-lg bg-primary-500 text-white text-sm font-label font-medium hover:bg-primary-600 cursor-pointer whitespace-nowrap transition-colors">
+          <button onClick={() => setShowUpload(true)} data-help="gallery-upload" className="px-4 py-2 rounded-lg bg-primary-500 text-white text-sm font-label font-medium hover:bg-primary-600 cursor-pointer whitespace-nowrap transition-colors">
             <i className="ri-upload-cloud-2-line mr-1" />Upload media
           </button>
         </div>

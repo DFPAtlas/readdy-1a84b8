@@ -128,7 +128,14 @@ function useRealGalleryAdmin(weddingId: string | null): UseGalleryAdminReturn {
         moderation_updated_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
-      if (status === 'approved') { update.publication_status = 'published'; update.published_at = new Date().toISOString(); }
+      if (status === 'approved') {
+        update.publication_status = 'published';
+        update.published_at = new Date().toISOString();
+        if (rules?.auto_add_to_wall) {
+          update.wall_visible = true;
+          update.wall_added_at = new Date().toISOString();
+        }
+      }
       if (status === 'hidden') update.wall_visible = false;
       if (status === 'rejected') update.wall_visible = false;
       await supabase.from('gallery_assets').update(update).eq('id', assetId).eq('wedding_id', weddingId);
@@ -136,7 +143,7 @@ function useRealGalleryAdmin(weddingId: string | null): UseGalleryAdminReturn {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update asset');
     } finally { setSaving(false); }
-  }, [weddingId, load]);
+  }, [weddingId, load, rules?.auto_add_to_wall]);
 
   const bulkModerate = useCallback(async (assetIds: string[], status: GalleryModerationStatus, reason?: string) => {
     if (!weddingId || assetIds.length === 0) return;
@@ -148,14 +155,21 @@ function useRealGalleryAdmin(weddingId: string | null): UseGalleryAdminReturn {
         moderation_updated_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
-      if (status === 'approved') { update.publication_status = 'published'; update.published_at = new Date().toISOString(); }
+      if (status === 'approved') {
+        update.publication_status = 'published';
+        update.published_at = new Date().toISOString();
+        if (rules?.auto_add_to_wall) {
+          update.wall_visible = true;
+          update.wall_added_at = new Date().toISOString();
+        }
+      }
       if (status === 'hidden' || status === 'rejected') update.wall_visible = false;
       await supabase.from('gallery_assets').update(update).in('id', assetIds).eq('wedding_id', weddingId);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update assets');
     } finally { setSaving(false); }
-  }, [weddingId, load]);
+  }, [weddingId, load, rules?.auto_add_to_wall]);
 
   const toggleWall = useCallback(async (assetId: string) => {
     if (!weddingId) return;
@@ -367,6 +381,7 @@ function useDemoGalleryAdmin(): UseGalleryAdminReturn {
     manual_approval_required: demoSettings?.couple_approval_required ?? true,
     auto_approve_trusted_guests: false,
     auto_add_to_wall: demoSettings?.auto_add_to_wall ?? false,
+    auto_post_shared_uploads: false,
     allow_reporting: true, blocked_labels: null, provider_config: null,
   };
 

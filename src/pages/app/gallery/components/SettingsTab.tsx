@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { GalleryModerationRules, GalleryUploadSettings, StorageUsage } from '@/types/gallery';
 
 interface SettingsTabProps {
@@ -24,6 +24,7 @@ export default function SettingsTab({ rules, uploadSettings, storageUsage, savin
   const [privacyNotice, setPrivacyNotice] = useState('Your photos will only be visible to other wedding guests through this gallery.');
   const [closedMessage, setClosedMessage] = useState('The gallery is now closed. Thank you for sharing your memories!');
   const [uploadDeadline, setUploadDeadline] = useState('');
+  const [videoSeconds, setVideoSeconds] = useState('60');
 
   const defaultRules: GalleryModerationRules = {
     photos_allowed: true,
@@ -32,13 +33,29 @@ export default function SettingsTab({ rules, uploadSettings, storageUsage, savin
     max_uploads_per_guest: 50,
     manual_approval_required: true,
     auto_approve_trusted_guests: false,
-    auto_add_to_wall: false,
+    auto_add_to_wall: true,
+    auto_post_shared_uploads: false,
     allow_reporting: true,
     blocked_labels: null,
     provider_config: null,
   };
 
   const r = rules || defaultRules;
+
+  // Video length is a free number, so it is kept in local state and saved when
+  // the field is left rather than on every keystroke.
+  useEffect(() => {
+    setVideoSeconds(String(r.max_video_duration_seconds ?? 60));
+  }, [r.max_video_duration_seconds]);
+
+  const commitVideoSeconds = () => {
+    const parsed = parseInt(videoSeconds, 10);
+    const clamped = Number.isFinite(parsed) ? Math.min(180, Math.max(10, parsed)) : 60;
+    setVideoSeconds(String(clamped));
+    if (clamped !== (r.max_video_duration_seconds ?? 60)) {
+      void onUpdateRules({ max_video_duration_seconds: clamped });
+    }
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -89,17 +106,48 @@ export default function SettingsTab({ rules, uploadSettings, storageUsage, savin
         <div className="bg-white border border-secondary-100 rounded-xl p-5">
           <h3 className="font-heading text-sm font-semibold text-foreground-900 mb-4">Moderation rules</h3>
           <div className="space-y-2">
+            <label className="flex items-center justify-between py-1.5 cursor-pointer">
+              <span className="text-xs text-foreground-700">Require manual approval</span>
+              <button
+                onClick={() => onUpdateRules({ manual_approval_required: !r.manual_approval_required })}
+                className={`w-9 h-5 rounded-full relative transition-colors cursor-pointer ${r.manual_approval_required ? 'bg-primary-500' : 'bg-secondary-300'}`}
+              >
+                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${r.manual_approval_required ? 'translate-x-4' : 'translate-x-0.5'}`} />
+              </button>
+            </label>
+            <label className="flex items-center justify-between py-1.5 cursor-pointer">
+              <span className="text-xs text-foreground-700">Approved photos go on the wall</span>
+              <button
+                data-help="gallery-approved-to-wall"
+                onClick={() => onUpdateRules({ auto_add_to_wall: !r.auto_add_to_wall })}
+                className={`w-9 h-5 rounded-full relative transition-colors cursor-pointer ${r.auto_add_to_wall ? 'bg-primary-500' : 'bg-secondary-300'}`}
+              >
+                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${r.auto_add_to_wall ? 'translate-x-4' : 'translate-x-0.5'}`} />
+              </button>
+            </label>
+            <div className="py-1.5">
+              <label className="flex items-center justify-between cursor-pointer">
+                <span className="text-xs text-foreground-700">Auto-post clean photos from the QR link</span>
+                <button
+                  data-help="gallery-auto-post"
+                  onClick={() => onUpdateRules({ auto_post_shared_uploads: !r.auto_post_shared_uploads })}
+                  className={`w-9 h-5 rounded-full relative transition-colors cursor-pointer ${r.auto_post_shared_uploads ? 'bg-primary-500' : 'bg-secondary-300'}`}
+                >
+                  <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${r.auto_post_shared_uploads ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                </button>
+              </label>
+              <p className="text-[10px] text-foreground-400 mt-1 pr-10 leading-snug">Photos that pass the safety check go straight up. Anything flagged waits for you or your wall monitor.</p>
+            </div>
             {[
-              { key: 'manual_approval_required', label: 'Require manual approval' },
-              { key: 'auto_add_to_wall', label: 'Auto-add approved to wall' },
               { key: 'photos_allowed', label: 'Allow photo uploads' },
-              { key: 'videos_allowed', label: 'Allow video uploads' },
+              { key: 'videos_allowed', label: 'Allow video uploads', helpKey: 'gallery-allow-videos' },
               { key: 'auto_approve_trusted_guests', label: 'Auto-approve trusted guests' },
               { key: 'allow_reporting', label: 'Allow guest reporting' },
-            ].map(({ key, label }) => (
+            ].map(({ key, label, helpKey }: { key: string; label: string; helpKey?: string }) => (
               <label key={key} className="flex items-center justify-between py-1.5 cursor-pointer">
                 <span className="text-xs text-foreground-700">{label}</span>
                 <button
+                  data-help={helpKey}
                   onClick={() => onUpdateRules({ [key]: !(r[key as keyof GalleryModerationRules] as boolean) })}
                   className={`w-9 h-5 rounded-full relative transition-colors cursor-pointer ${r[key as keyof GalleryModerationRules] ? 'bg-primary-500' : 'bg-secondary-300'}`}
                 >
@@ -127,6 +175,24 @@ export default function SettingsTab({ rules, uploadSettings, storageUsage, savin
                 >
                   <option value="20971520">20 MB</option><option value="52428800">50 MB</option><option value="104857600">100 MB</option><option value="209715200">200 MB</option>
                 </select>
+              </label>
+              <label className="flex items-center justify-between gap-2 py-1.5">
+                <span className="text-xs text-foreground-700">
+                  Max video length (seconds)
+                  <span className="block text-[10px] text-foreground-400">Between 10 and 180</span>
+                </span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={10}
+                  max={180}
+                  step={5}
+                  value={videoSeconds}
+                  onChange={(e) => setVideoSeconds(e.target.value)}
+                  onBlur={commitVideoSeconds}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitVideoSeconds(); } }}
+                  className="w-20 min-w-0 px-2 py-1 rounded border border-secondary-200 text-xs text-foreground-700 text-right outline-none box-border"
+                />
               </label>
             </div>
           </div>

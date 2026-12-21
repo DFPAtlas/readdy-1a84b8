@@ -20,7 +20,7 @@ export default function PricingPage() {
     title: 'Vowora Pricing — Free, Essential, Complete & Luxury Plans',
     description: 'Simple, transparent Vowora pricing. Start free and upgrade as your wedding grows. Compare the Free, Essential, Complete and Luxury plans, no card needed.',
     path: '/pricing',
-    image: 'https://readdy.ai/api/search-image?query=Elegant%20flat-lay%20editorial%20photograph%20of%20warm%20cream%20paper%20cards%20arranged%20on%20soft%20sage%20linen%20with%20dried%20eucalyptus%20sprigs%2C%20terracotta%20ribbon%20and%20a%20small%20brass%20ring%2C%20soft%20diffused%20natural%20window%20light%2C%20minimal%20calm%20wedding%20planning%20mood%2C%20muted%20warm%20neutral%20palette%2C%20no%20text%2C%20high%20detail%2C%20editorial%20photography%2C%20landscape%20composition&width=1200&height=630&seq=og-pricing-2026-a1&orientation=landscape',
+    image: 'https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/seo-pricing-share.jpg',
     imageAlt: 'Vowora pricing — warm cream and sage wedding planning stationery with terracotta ribbon',
     keywords: 'wedding planning pricing, wedding website cost, wedding planner subscription, Vowora plans',
     breadcrumbs: pricingBreadcrumbs,
@@ -50,7 +50,7 @@ export default function PricingPage() {
             name: 'Is there a free trial?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Essential, Complete, and Luxury plans come with a 14-day free trial. You can cancel anytime during the trial and will not be charged.',
+              text: 'Essential, Complete and Luxury plans come with a 14-day free trial, and you don\'t need a card to start. If you haven\'t added a card by day 14, your wedding moves to the Free plan and you won\'t be charged.',
             },
           },
           {
@@ -157,7 +157,7 @@ export default function PricingPage() {
         <section className="relative py-16 md:py-24 overflow-hidden">
           <img
             fetchPriority="high"
-            src="https://readdy.ai/api/search-image?query=Elegant%20minimal%20wedding%20table%20setting%20with%20soft%20linen%2C%20dried%20flowers%2C%20candlelight%20and%20gold%20cutlery%2C%20warm%20neutral%20cream%20and%20taupe%20tones%2C%20shallow%20depth%20of%20field%2C%20editorial%20style%20photography%2C%20serene%20luxury%20atmosphere&width=1600&height=700&seq=pricing-hero-bg-v2&orientation=landscape"
+            src="https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/pricing-hero.jpg"
             alt=""
             className="absolute inset-0 w-full h-full object-cover object-top"
             aria-hidden="true"
@@ -250,6 +250,9 @@ export default function PricingPage() {
                 );
               })}
             </div>
+            <p className="mt-6 text-center text-xs text-foreground-400">
+              All prices are in pounds sterling. No VAT is charged.
+            </p>
           </div>
         </section>
 
@@ -296,7 +299,7 @@ export default function PricingPage() {
               {[
                 { q: 'Can I switch plans later?', a: 'Yes, you can upgrade or downgrade at any time. When upgrading, you get immediate access to new features. When downgrading, changes take effect at the end of your billing period.' },
                 { q: 'What happens to my data if I downgrade?', a: 'Your data is always safe. If you exceed a plan limit after downgrading, existing data remains accessible but you may not be able to add more until you upgrade again.' },
-                { q: 'Is there a free trial?', a: 'Essential, Complete, and Luxury plans come with a 14-day free trial. You can cancel anytime during the trial and won\'t be charged.' },
+                { q: 'Is there a free trial?', a: 'Essential, Complete and Luxury plans come with a 14-day free trial, and you don\'t need a card to start. If you haven\'t added a card by day 14, your wedding moves to the Free plan and you won\'t be charged.' },
                 { q: 'How does billing work?', a: 'All payments are processed securely through Stripe. You\'ll be billed monthly and can view your invoices anytime from your billing dashboard.' },
                 { q: 'Can I get a refund?', a: 'We don\'t offer refunds for partial months, but you can cancel anytime and keep access until the end of your billing period.' },
               ].map((faq, i) => (

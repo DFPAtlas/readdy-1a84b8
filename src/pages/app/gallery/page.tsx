@@ -23,6 +23,12 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]['key'];
 
+const TAB_HELP: Partial<Record<TabKey, string>> = {
+  albums: 'gallery-albums',
+  moderation: 'gallery-moderation',
+  'live-wall': 'gallery-live-wall',
+};
+
 function formatBytes(bytes: number): string {
   if (bytes === 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB'];
@@ -35,7 +41,7 @@ export default function GalleryHubPage() {
   const tabParam = searchParams.get('tab') as TabKey | null;
   const activeTab: TabKey = TABS.some((t) => t.key === tabParam) ? tabParam! : 'media';
 
-  const { weddingId } = useActiveWedding();
+  const { weddingId, activeWedding } = useActiveWedding();
   const demo = useDemoDataSafe();
   const {
     assets, albums, rules, uploadSettings, storageUsage,
@@ -67,6 +73,7 @@ export default function GalleryHubPage() {
   }
 
   const previewGuestUrl = isDemoMode ? '/guest/demo-session/gallery' : null;
+  const wallSlug = isDemoMode ? DEMO_CONFIG.publicSlug : activeWedding?.slug || '';
 
   return (
     <AppShell>
@@ -99,12 +106,16 @@ export default function GalleryHubPage() {
               <i className="ri-eye-line" /> Preview guest gallery
             </Link>
           )}
-          <Link
-            to={`/live-wall/${DEMO_CONFIG.publicSlug}`}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-secondary-200 text-xs font-label text-foreground-600 hover:bg-background-100 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <i className="ri-tv-line" /> Open live wall
-          </Link>
+          {wallSlug && (
+            <Link
+              to={`/live-wall/${wallSlug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-secondary-200 text-xs font-label text-foreground-600 hover:bg-background-100 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <i className="ri-tv-line" /> Open live wall
+            </Link>
+          )}
         </div>
       </div>
 
@@ -143,6 +154,7 @@ export default function GalleryHubPage() {
           return (
             <button
               key={tab.key}
+              data-help={TAB_HELP[tab.key]}
               onClick={() => setTab(tab.key)}
               className={`relative flex items-center gap-1.5 px-4 py-2.5 text-sm font-label transition-colors cursor-pointer whitespace-nowrap border-b-2 -mb-[1px] ${
                 isActive

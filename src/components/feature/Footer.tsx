@@ -89,6 +89,15 @@ export default function Footer() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new Event('vowora:open-cookie-settings'))}
+                  className="text-sm text-foreground-600 hover:text-foreground-900 transition-colors cursor-pointer"
+                >
+                  Cookie settings
+                </button>
+              </li>
             </ul>
           </div>
         </div>

@@ -295,6 +295,7 @@ function RealGalleryControl({ weddingId }: { weddingId: string }) {
 function DemoGalleryControl() {
   const demo = useDemoDataSafe();
   const navigate = useNavigate();
+  const { activeWedding } = useActiveWedding();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [albumFilter, setAlbumFilter] = useState('all');
@@ -310,6 +311,7 @@ function DemoGalleryControl() {
   const [toast, setToast] = useState('');
 
   const items = useMemo(() => demo?.state.galleryItems ?? [], [demo?.state.galleryItems]);
+  const wallSlug = isDemoMode ? DEMO_CONFIG.publicSlug : activeWedding?.slug || '';
   const albums = demo?.state.galleryAlbums ?? [];
   const settings = demo?.state.gallerySettings;
 
@@ -360,7 +362,9 @@ function DemoGalleryControl() {
           <div><p className="text-xs font-label text-foreground-400 uppercase tracking-wider mb-1">Gallery Control</p><h1 className="font-heading text-2xl md:text-3xl text-foreground-900">Wedding Gallery</h1><p className="text-sm text-foreground-500 mt-1">Review guest memories and control the live wall.</p><span className="inline-block mt-2 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-label">Demo Account</span></div>
           <div className="flex items-center gap-2 flex-wrap">
             <button onClick={() => setAddWallModal(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary-500 text-background-50 text-xs font-label font-medium hover:bg-primary-600 transition-colors cursor-pointer whitespace-nowrap"><i className="ri-add-line" /> Add demo photo</button>
-            <Link to={`/live-wall/${DEMO_CONFIG.publicSlug}`} className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-secondary-200 text-xs font-label text-foreground-600 hover:bg-background-100 transition-colors cursor-pointer whitespace-nowrap"><i className="ri-tv-line" /> Open live wall</Link>
+            {wallSlug && (
+              <Link to={`/live-wall/${wallSlug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-secondary-200 text-xs font-label text-foreground-600 hover:bg-background-100 transition-colors cursor-pointer whitespace-nowrap"><i className="ri-tv-line" /> Open live wall</Link>
+            )}
             <Link to="/guest/demo-session/gallery" className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-secondary-200 text-xs font-label text-foreground-600 hover:bg-background-100 transition-colors cursor-pointer whitespace-nowrap"><i className="ri-eye-line" /> Preview guest gallery</Link>
             <button onClick={() => setShowSettings(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-secondary-200 text-xs font-label text-foreground-600 hover:bg-background-100 transition-colors cursor-pointer whitespace-nowrap"><i className="ri-settings-3-line" /> Settings</button>
             <button onClick={() => { if (window.confirm('Reset all gallery photos?')) { demo.resetGallery(); showToast('Gallery reset'); } }} className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-red-200 text-xs font-label text-red-600 hover:bg-red-50 transition-colors cursor-pointer whitespace-nowrap"><i className="ri-restart-line" /> Reset</button>

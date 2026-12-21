@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { DEMO_CONFIG, isDemoMode } from '@/demo/demoConfig';
 import type { GalleryAdminAlbum, GalleryAdminAsset, GalleryModerationRules } from '@/types/gallery';
 import SharedUploadLinkCard from './SharedUploadLinkCard';
+import WallMonitorCard from './WallMonitorCard';
 
 interface LiveWallTabProps {
   assets: GalleryAdminAsset[];
@@ -60,9 +61,23 @@ export default function LiveWallTab({ assets, albums, rules, saving, onToggleWal
     });
   }, []);
 
-  const { activeWedding } = useActiveWedding();
+  const { activeWedding, role } = useActiveWedding();
+  const canManageMonitor = role === 'owner' || role === 'partner' || role === 'planner';
   const wallSlug = isDemoMode ? DEMO_CONFIG.publicSlug : activeWedding?.slug || '';
   useEffect(() => { setWallConfig({ ...WALL_CONFIG_DEFAULTS, ...((rules?.provider_config?.live_wall || {}) as Partial<typeof WALL_CONFIG_DEFAULTS>) }); }, [rules?.provider_config]);
+
+  // Creating the QR upload link for the first time also turns the wall on.
+  const handleFirstLinkCreated = useCallback(async () => {
+    const providerConfig = (rules?.provider_config || {}) as Record<string, unknown>;
+    const liveWall = { ...((providerConfig.live_wall || {}) as Record<string, unknown>), enabled: true };
+    try {
+      await onUpdateRules({ provider_config: { ...providerConfig, live_wall: liveWall } });
+      setWallConfig((prev) => ({ ...prev, enabled: true }));
+      showToast('Photo wall switched on');
+    } catch {
+      showToast('Photo wall could not be switched on');
+    }
+  }, [rules?.provider_config, onUpdateRules, showToast]);
 
   return (
     <div>
@@ -73,7 +88,7 @@ export default function LiveWallTab({ assets, albums, rules, saving, onToggleWal
             <h3 className="font-heading text-base font-semibold text-foreground-900 mb-4">Wall Controls</h3>
             <label className="flex gap-2 mb-3"><input type="checkbox" checked={wallConfig.enabled} onChange={e => setWallConfig(c => ({ ...c, enabled: e.target.checked }))}/>Enable the public photo wall</label>
             <p className="text-xs mb-4">Enabling the wall makes approved, published photos selected for the wall accessible through its link.</p>
-            <button disabled={saving} className="underline mb-4" onClick={async () => { try { await onUpdateRules({ provider_config: { ...(rules?.provider_config || {}), live_wall: wallConfig } }); showToast('Wall settings saved'); } catch { showToast('Wall settings could not be saved'); } }}>{saving ? 'Saving…' : 'Save wall settings'}</button>
+            <button disabled={saving} className="px-4 py-2 rounded-lg bg-primary-500 text-white text-sm font-label font-medium hover:bg-primary-600 cursor-pointer whitespace-nowrap transition-colors mb-4 disabled:opacity-60 disabled:cursor-not-allowed" onClick={async () => { try { await onUpdateRules({ provider_config: { ...(rules?.provider_config || {}), live_wall: wallConfig } }); showToast('Wall settings saved'); } catch { showToast('Wall settings could not be saved'); } }}>{saving ? 'Saving…' : 'Save wall settings'}</button>
 
             <div className="space-y-3">
               {/* Pause / Resume */}
@@ -211,7 +226,10 @@ export default function LiveWallTab({ assets, albums, rules, saving, onToggleWal
             </label>
           </div>
           {!isDemoMode && activeWedding?.id && (
-            <SharedUploadLinkCard weddingId={activeWedding.id} albums={albums} showToast={showToast} />
+            <SharedUploadLinkCard weddingId={activeWedding.id} albums={albums} showToast={showToast} onFirstLinkCreated={handleFirstLinkCreated} />
+          )}
+          {!isDemoMode && activeWedding?.id && canManageMonitor && (
+            <WallMonitorCard weddingId={activeWedding.id} showToast={showToast} />
           )}
         </div>
 

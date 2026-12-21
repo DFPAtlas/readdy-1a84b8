@@ -3,13 +3,13 @@ import { travelCategories, mapPreviewListings } from '@/mocks/vowora';
 import ScrollReveal from '@/components/base/ScrollReveal';
 
 const listingImages: Record<string, string> = {
-  'The Orangery': 'https://readdy.ai/api/search-image?query=Elegant%20orangery%20wedding%20venue%20with%20glass%20walls%20and%20chandeliers%2C%20warm%20natural%20light%2C%20garden%20views%2C%20professional%20architectural%20photography%2C%20clean%20composition&width=200&height=100&seq=the-orangery-card&orientation=landscape',
-  'The Grand Hotel': 'https://readdy.ai/api/search-image?query=Elegant%20luxury%20hotel%20exterior%20with%20classic%20architecture%2C%20warm%20stone%20facade%2C%20manicured%20entrance%2C%20professional%20photography%2C%20clean%20composition%2C%20soft%20natural%20light&width=200&height=100&seq=the-grand-hotel-card&orientation=landscape',
-  'Riverside Inn': 'https://readdy.ai/api/search-image?query=Charming%20riverside%20country%20inn%20exterior%2C%20warm%20brick%20and%20ivy%2C%20welcoming%20entrance%2C%20professional%20photography%2C%20soft%20afternoon%20light%2C%20clean%20composition&width=200&height=100&seq=riverside-inn-card&orientation=landscape',
-  'The Ivy Brasserie': 'https://readdy.ai/api/search-image?query=Elegant%20restaurant%20exterior%20with%20warm%20lighting%2C%20brasserie%20style%2C%20outdoor%20seating%2C%20professional%20photography%2C%20golden%20hour%20light%2C%20clean%20composition&width=200&height=100&seq=the-ivy-brasserie-card&orientation=landscape',
-  'The Old Post Office': 'https://readdy.ai/api/search-image?query=Traditional%20English%20pub%20exterior%20with%20warm%20lighting%2C%20hanging%20baskets%2C%20brick%20and%20timber%20facade%2C%20professional%20photography%2C%20cosy%20atmosphere%2C%20clean%20composition&width=200&height=100&seq=the-old-post-office-card&orientation=landscape',
-  'Market Square Car Park': 'https://readdy.ai/api/search-image?query=Clean%20modern%20car%20park%20entrance%20with%20clear%20signage%2C%20landscaped%20surroundings%2C%20well%20lit%2C%20professional%20photography%2C%20daylight%2C%20clean%20composition&width=200&height=100&seq=market-square-car-park-card&orientation=landscape',
-  'Bath Spa Station': 'https://readdy.ai/api/search-image?query=Elegant%20historic%20train%20station%20exterior%20with%20warm%20brick%20architecture%2C%20arched%20windows%2C%20professional%20photography%2C%20soft%20natural%20light%2C%20clean%20composition&width=200&height=100&seq=bath-spa-station-card&orientation=landscape',
+  'The Orangery': 'https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/travel-orangery.jpg',
+  'The Grand Hotel': 'https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/travel-grand-hotel.jpg',
+  'Riverside Inn': 'https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/travel-riverside-inn.jpg',
+  'The Ivy Brasserie': 'https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/travel-ivy-brasserie.jpg',
+  'The Old Post Office': 'https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/travel-old-post-office.jpg',
+  'Market Square Car Park': 'https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/travel-market-square-car-park.jpg',
+  'Bath Spa Station': 'https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/travel-bath-spa-station.jpg',
 };
 
 export default function TravelConcierge() {
@@ -38,7 +38,7 @@ export default function TravelConcierge() {
               <img
                 loading="lazy"
                 decoding="async"
-                src="https://readdy.ai/api/search-image?query=Elegant%20minimal%20map%20illustration%20showing%20a%20stylised%20town%20layout%20with%20subtle%20roads%20and%20landmarks%2C%20soft%20warm%20cream%20and%20taupe%20colour%20palette%2C%20clean%20cartographic%20design%2C%20no%20text%20labels%2C%20artistic%20watercolour%20wash%20style%2C%20light%20airy%20feel%2C%20elegant%20wedding%20aesthetic&width=1400&height=620&seq=travel-map-preview&orientation=landscape"
+                src="https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/travel-map-preview.jpg"
                 alt="Map preview showing wedding venue and nearby places"
                 className="w-full h-full object-cover"
               />
@@ -90,12 +90,6 @@ export default function TravelConcierge() {
                   <p className="text-xs text-foreground-500 mt-0.5">{listing.category}</p>
                 </div>
               ))}
-            </div>
-
-            <div className="px-4 md:px-5 pb-4 md:pb-5">
-              <p className="text-xs text-foreground-400 italic">
-                Google Maps and Places integration is connected during platform configuration.
-              </p>
             </div>
           </div>
         </ScrollReveal>

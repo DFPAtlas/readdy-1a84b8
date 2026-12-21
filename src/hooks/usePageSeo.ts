@@ -21,7 +21,7 @@ export const SITE_URL = CONFIGURED_SITE_URL || 'https://vowora.uk';
  * set this back to `${SITE_URL}/og-image.jpg` — nothing else needs to change.
  */
 export const DEFAULT_OG_IMAGE =
-  'https://readdy.ai/api/search-image?query=Elegant%20minimal%20editorial%20photograph%20of%20hands%20writing%20in%20a%20cream%20linen-bound%20wedding%20planner%20on%20a%20warm%20oak%20table%2C%20beside%20a%20sage%20green%20ceramic%20cup%20and%20a%20sprig%20of%20dried%20eucalyptus%2C%20soft%20diffused%20window%20light%20from%20the%20side%2C%20muted%20cream%20sage%20and%20terracotta%20palette%2C%20calm%20organised%20wedding%20planning%20mood%2C%20no%20readable%20text%2C%20shallow%20depth%20of%20field%2C%20high%20detail%2C%20landscape%20composition&width=1200&height=630&seq=vowora-og-shared-2026-e5&orientation=landscape';
+  'https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/seo-share-default.jpg';
 
 export interface PageSeoConfig {
   /** Full <title> for the page. */

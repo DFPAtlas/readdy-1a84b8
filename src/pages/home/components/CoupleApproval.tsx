@@ -63,7 +63,7 @@ export default function CoupleApproval() {
                       <img
                         loading="lazy"
                         decoding="async"
-                        src="https://readdy.ai/api/search-image?query=Elegant%20boutique%20hotel%20exterior%20with%20warm%20lighting%2C%20Georgian%20architecture%2C%20ivy%20covered%20entrance%2C%20soft%20evening%20light%2C%20professional%20photography%2C%20clean%20composition&width=128&height=128&seq=approval-hotel-sample&orientation=landscape"
+                        src="https://fbtfomexfcwdwyxwcgot.supabase.co/storage/v1/object/public/public/site/home-approval-hotel.jpg"
                         alt="Suggested hotel"
                         className="w-full h-full object-cover object-top"
                       />

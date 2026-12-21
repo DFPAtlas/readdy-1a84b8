@@ -6,7 +6,8 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { mockBackend, seedBrowserState, SUPABASE_ORIGIN } from './helpers/smokeHarness';
 
-const CONTACT_ENDPOINT = 'https://readdy.ai/api/form/**';
+// The contact form posts to our own Edge Function (contact-submit), not the Readdy form API.
+const CONTACT_ENDPOINT = '**/functions/v1/contact-submit';
 
 async function boot(page: Page, path: string) {
   await seedBrowserState(page, { authenticated: false });
@@ -125,7 +126,7 @@ test('contact: success shows a confirmation, pending state blocks double submit'
   await page.route(CONTACT_ENDPOINT, async (route) => {
     calls += 1;
     await hold.opened;
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ code: 'OK' }) });
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
   });
   await fillContact(page);
   const submit = page.locator('form button[type="submit"]');
