@@ -119,7 +119,7 @@ secureServe(async (req: Request) => {
     const seatingEmergencyDisabled = portalSettings?.seating_emergency_disabled === true;
     const isBeforeSeatingReveal = seatingRevealAt ? now < new Date(seatingRevealAt) : false;
     let seatingData: Record<string, unknown> | null = null;
-    if (features.seating && !isBeforeSeatingReveal && !seatingEmergencyDisabled) {
+    if (features.seating && portalSettings?.seating_enabled === true && !isBeforeSeatingReveal && !seatingEmergencyDisabled) {
       const { data: publication } = await supabase.from("seating_publications").select("id, status, seating_plan_id, seating_plan_version_id, linked_event_id, audience_settings, lookup_settings, publication_revision, published_at").eq("wedding_id", session.wedding_id).eq("status", "published").is("disabled_at", null).order("published_at", { ascending: false }).limit(1).maybeSingle();
       if (publication) {
         const audience = (publication.audience_settings || {}) as Record<string, unknown>;
