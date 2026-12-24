@@ -207,7 +207,7 @@ export const PLAN_FEATURES: Record<BillingPlan, string[]> = {
   free: ['Up to 20 guests', 'Basic guest portal', '1 collaborator', 'Community support'],
   essential: ['Up to 80 guests', 'Full guest portal', '3 collaborators', 'Email support', 'Gallery uploads', 'RSVP tracking', 'Travel guide'],
   complete: ['Up to 200 guests', 'Advanced guest portal', '10 collaborators', 'Priority support', 'Seating planner', 'Budget tracker', 'Email campaigns', 'Travel concierge'],
-  luxury: ['Unlimited guests', 'White-label portal', 'Unlimited collaborators', 'Dedicated support', 'Everything in Complete', 'Custom domain', 'API access', 'SLA'],
+  luxury: ['Unlimited guests', 'White-label portal', 'Unlimited collaborators', 'Dedicated support', 'Everything in Complete', 'Custom domain', 'SLA'],
 };
 
 // ── Data Management ──

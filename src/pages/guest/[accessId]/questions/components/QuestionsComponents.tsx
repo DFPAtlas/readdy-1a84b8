@@ -440,7 +440,7 @@ export function QuestionsEmpty({ hasSearch }: { hasSearch?: boolean }) {
       <p className="text-sm text-foreground-500 max-w-sm mx-auto">
         {hasSearch
           ? 'Try adjusting your search or selecting a different category.'
-          : 'The couple haven&apos;t added any FAQs yet. Check back later or send a question directly.'}
+          : 'The couple haven’t added any FAQs yet. Check back later or send a question directly.'}
       </p>
     </div>
   );
