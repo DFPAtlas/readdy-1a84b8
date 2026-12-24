@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import AppShell from '@/components/feature/AppShell';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
@@ -99,19 +99,38 @@ export default function SeatingPublishPage() {
   // "Plan not found" only once the lookup has finished, not while it is running.
   const [loaded, setLoaded] = useState(false);
 
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [portalVisible, setPortalVisible] = useState(false);
   useEffect(() => {
+    let active = true;
+    setLoaded(false);
+    setLoadFailed(false);
+    setPlan(null);
+    setPublication(null);
+    setAllowPublicLookup(false);
+    setAudience('secure_portal');
     if (!weddingId || !planId) return;
     (async () => {
       // Independent lookups run together (they used to run one after another), and
       // the page renders once with its full checklist instead of growing as each lands.
-      const [planRes, pubRes, assignsRes, guestsRes, tablesRes, conflictsRes] = await Promise.all([
+      const [planRes, pubRes, assignsRes, guestsRes, tablesRes, conflictsRes, settingsRes] = await Promise.all([
         supabase.from('seating_plans').select('*').eq('id', planId).eq('wedding_id', weddingId).maybeSingle(),
-        supabase.from('seating_publications').select('*').eq('seating_plan_id', planId).eq('wedding_id', weddingId).order('created_at', { ascending: false }).limit(1).maybeSingle(),
-        supabase.from('seating_assignments').select('guest_id, table_id').eq('plan_id', planId),
-        supabase.from('guests').select('id').eq('wedding_id', weddingId).eq('status', 'active').in('rsvp_status', ['accepted', 'pending']),
-        supabase.from('seating_tables').select('id, capacity').eq('plan_id', planId),
-        supabase.from('seating_conflicts').select('id').eq('seating_plan_id', planId).eq('severity', 'critical').in('status', ['open', 'reviewed']),
+        supabase.from('seating_publications').select('*').eq('seating_plan_id', planId).eq('wedding_id', weddingId).eq('status', 'published').is('disabled_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+        supabase.from('seating_assignments').select('guest_id, table_id', { count: 'exact' }).eq('plan_id', planId).eq('wedding_id', weddingId),
+        supabase.from('guests').select('id, rsvp_status', { count: 'exact' }).eq('wedding_id', weddingId).eq('status', 'active').in('rsvp_status', ['accepted', 'pending']),
+        supabase.from('seating_tables').select('id, capacity', { count: 'exact' }).eq('plan_id', planId).eq('wedding_id', weddingId).is('archived_at', null),
+        supabase.from('seating_conflicts').select('id').eq('wedding_id', weddingId).eq('seating_plan_id', planId).eq('severity', 'critical').in('status', ['open', 'reviewed']),
+        supabase.from('guest_portal_settings').select('portal_enabled, seating_enabled, seating_emergency_disabled, seating_reveal_at').eq('wedding_id', weddingId).maybeSingle(),
       ]);
+      if (!active) return;
+      if (planRes.error || pubRes.error || conflictsRes.error || settingsRes.error ||
+          [assignsRes, guestsRes, tablesRes].some(r => r.error || !r.data || r.count !== r.data.length)) {
+        throw new Error('Incomplete checklist');
+      }
+      const settings = settingsRes.data;
+      setPortalVisible(Boolean(settings?.portal_enabled && settings.seating_enabled !== false &&
+        !settings.seating_emergency_disabled && (!settings.seating_reveal_at || Date.parse(settings.seating_reveal_at) <= Date.now())));
       const p = planRes.data;
       const pub = pubRes.data;
       const assigns = assignsRes.data;
@@ -119,71 +138,67 @@ export default function SeatingPublishPage() {
       const tables = tablesRes.data;
       const conflicts = conflictsRes.data;
 
-      const seatedIds = new Set((assigns || []).map((a: { guest_id: string }) => a.guest_id));
-      const allGuestIds = (guests || []).map((g: { id: string }) => g.id);
-      const unseated = allGuestIds.filter((id) => !seatedIds.has(id));
       const tablesData = tables || [];
-
+      const tableIds = new Set(tablesData.map(t => t.id));
+      const seatedIds = new Set((assigns || []).filter(a => tableIds.has(a.table_id)).map(a => a.guest_id));
+      const unseated = (guests || []).filter(g => g.rsvp_status === 'accepted' && !seatedIds.has(g.id));
+      const pending = (guests || []).filter(g => g.rsvp_status === 'pending' && !seatedIds.has(g.id));
+      const duplicate = new Set((assigns || []).map(a => a.guest_id)).size !== assigns?.length;
       const checksList: FinalisationCheck[] = [
-        { id: 'all_seated', label: 'All attending guests seated', status: unseated.length === 0 ? 'passed' : 'failed', detail: unseated.length === 0 ? 'All guests are seated.' : `${unseated.length} guest${unseated.length > 1 ? 's' : ''} unseated.` },
-        { id: 'no_duplicates', label: 'No duplicate assignments', status: 'not_tested', detail: 'Run audit for full duplicate check.' },
+        { id: 'all_seated', label: 'All attending guests seated', status: unseated.length === 0 ? 'passed' : 'failed', detail: unseated.length === 0 ? 'All confirmed guests are seated.' : `${unseated.length} guest${unseated.length > 1 ? 's' : ''} unseated.` },
+        { id: 'pending', label: 'Pending RSVPs', status: pending.length ? 'warning' : 'passed', detail: pending.length ? `${pending.length} pending without seats. These do not block publication.` : 'No pending guests need seats.' },
+        { id: 'no_duplicates', label: 'No duplicate assignments', status: duplicate ? 'failed' : 'passed', detail: duplicate ? 'A guest has multiple assignments.' : 'No duplicate guests.' },
         { id: 'no_over_capacity', label: 'No over-capacity tables', status: tablesData.every((t) => t.capacity >= (assigns || []).filter((a: { table_id: string }) => a.table_id === t.id).length) ? 'passed' : 'failed', detail: tablesData.every((t) => t.capacity >= (assigns || []).filter((a: { table_id: string }) => a.table_id === t.id).length) ? 'All tables within capacity.' : 'Some tables exceed capacity.' },
         { id: 'no_critical_conflicts', label: 'No critical conflicts', status: (conflicts || []).length === 0 ? 'passed' : 'failed', detail: (conflicts || []).length === 0 ? 'No critical conflicts.' : `${(conflicts || []).length} critical conflict(s) unresolved.` },
         { id: 'has_version', label: 'Version snapshot exists', status: 'not_tested', detail: 'A version will be created on publish.' },
         { id: 'public_names_safe', label: 'Table names are guest-safe', status: 'not_tested', detail: 'Review table names for private notes.' },
         { id: 'lookup_configured', label: 'Guest lookup configured', status: 'not_tested', detail: 'Configure on this page.' },
       ];
-      if (pub) setPublication(pub as SeatingPublication);
+      if (pub) {
+        setPublication(pub as SeatingPublication);
+        setAudience(pub.audience_settings?.audience === 'none' ? 'none' : 'secure_portal');
+        setAllowPublicLookup(pub.lookup_settings?.mode === 'name_code');
+      }
       setChecks(checksList);
       if (p) setPlan(p as SeatingPlan);
       setLoaded(true);
-    })();
-  }, [weddingId, planId]);
+    })().catch(() => { if (active) setLoadFailed(true); });
+    return () => { active = false; };
+  }, [weddingId, planId, retry]);
 
   const hasBlockers = checks.some((c) => c.status === 'failed');
 
-  const handlePublish = async () => {
-    if (!planId || !weddingId || !plan) return;
+  const changePublication = async (publish: boolean) => {
+    if (!planId || !weddingId || !plan || publishing || (publish && hasBlockers)) return;
     setPublishing(true);
+    setToast(null);
     try {
-      const { data: verData } = await supabase.from('seating_plan_versions').insert({
-        wedding_id: weddingId, seating_plan_id: planId,
-        version_number: (plan.revision || 1) + 1, label: `Published version ${(plan.revision || 1) + 1}`,
-        reason: 'plan_published', source_revision: plan.revision,
-        snapshot_data: { action: 'publish', timestamp: new Date().toISOString() },
-      }).select('version_number').single();
-
-      await supabase.from('seating_plans').update({ status: 'published', is_published: true, published_at: new Date().toISOString(), revision: (plan.revision || 1) + 1 }).eq('id', planId);
-
-      const { data: newPub, error: pubErr } = await supabase.from('seating_publications').insert({
-        wedding_id: weddingId, seating_plan_id: planId, published_at: new Date().toISOString(),
-        seating_plan_version_id: verData ? (verData as { version_number: number }).version_number.toString() : null,
-        status: 'published', publication_revision: 1,
-        audience_settings: { audience, allow_public_lookup: allowPublicLookup },
-        lookup_settings: { mode: allowPublicLookup ? 'name_code' : 'secure_portal', reveal_table: true, reveal_seat: true, reveal_companions: false },
-      }).select('*').single();
-      if (pubErr) throw pubErr;
-      if (newPub) setPublication(newPub as SeatingPublication);
-
-      await supabase.from('seating_activity_log').insert({ wedding_id: weddingId, seating_plan_id: planId, action: 'plan_published', summary: `Plan published as revision ${plan.revision + 1}` });
-
-      setToast('Plan published successfully!');
-      setPlan((prev) => prev ? { ...prev, status: 'published', is_published: true, revision: (prev.revision || 1) + 1 } : prev);
-    } catch (err) {
-      setToast(`Publish failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
+      const { data, error } = await supabase.rpc('set_seating_publication', {
+        p_wedding_id: weddingId, p_plan_id: planId, p_revision: plan.revision,
+        p_publish: publish, p_audience: audience,
+        p_public_lookup: audience === 'secure_portal' && allowPublicLookup,
+        p_publication_id: publication?.id ?? null,
+      });
+      if (error || data?.plan?.id !== planId || data.plan.is_published !== publish ||
+          (publish && !data.publication?.seating_plan_version_id)) {
+        const reasons = ['Table capacity exceeded', 'Confirmed guests still need seats',
+          'Check assigned guests and tables', 'Duplicate seating assignments', 'Resolve critical conflicts first'];
+        setToast(reasons.includes(error?.message ?? '') ? error!.message : 'Could not confirm publication status. Refresh the plan and check access before retrying.');
+        return;
+      }
+      setPlan(data.plan);
+      setPublication(data.publication);
+      setToast(publish ? 'Plan published successfully!' : 'Publication disabled. Plan returned to working status.');
+    } catch {
+      setToast('Could not confirm publication status. Refresh the plan before retrying.');
+    } finally {
+      setPublishing(false);
     }
-    finally { setPublishing(false); }
   };
 
-  const handleUnpublish = async () => {
-    if (!planId || !weddingId || !publication) return;
-    await supabase.from('seating_publications').update({ status: 'disabled', disabled_at: new Date().toISOString() }).eq('id', publication.id);
-    await supabase.from('seating_plans').update({ status: 'working', is_published: false, is_working: true }).eq('id', planId);
-    await supabase.from('seating_activity_log').insert({ wedding_id: weddingId, seating_plan_id: planId, action: 'plan_unpublished', summary: 'Publication disabled' });
-    setPlan((prev) => prev ? { ...prev, status: 'working', is_published: false, is_working: true } : prev);
-    setPublication(null);
-    setToast('Publication disabled. Plan returned to working status.');
-  };
+  if (loadFailed) return <AppShell><div role="alert" className="p-6">
+    Could not verify the publication checks. <button className="underline" onClick={() => setRetry(n => n + 1)}>Retry</button>
+  </div></AppShell>;
 
   if (weddingLoading || (!plan && !loaded && !!weddingId && !!planId)) {
     return <AppShell><div key="loading" className="h-[calc(100vh-80px)] flex items-center justify-center"><i className="ri-loader-4-line animate-spin text-xl text-foreground-400" /></div></AppShell>;
@@ -223,17 +238,21 @@ export default function SeatingPublishPage() {
               <label className="text-xs font-label font-medium text-foreground-700 block mb-1">Guest access</label>
               <div className="flex gap-3">
                 <label className="flex items-center gap-2 text-xs text-foreground-700 cursor-pointer"><input type="radio" name="audience" checked={audience === 'secure_portal'} onChange={() => setAudience('secure_portal')} className="accent-primary-500" />Secure portal only</label>
-                <label className="flex items-center gap-2 text-xs text-foreground-700 cursor-pointer"><input type="radio" name="audience" checked={audience === 'none'} onChange={() => setAudience('none')} className="accent-primary-500" />Disabled</label>
+                <label className="flex items-center gap-2 text-xs text-foreground-700 cursor-pointer"><input type="radio" name="audience" checked={audience === 'none'} onChange={() => { setAudience('none'); setAllowPublicLookup(false); }} className="accent-primary-500" />Disabled</label>
               </div>
             </div>
             <div>
-              <label className="flex items-center gap-2 text-xs text-foreground-700 cursor-pointer"><input type="checkbox" checked={allowPublicLookup} onChange={(e) => setAllowPublicLookup(e.target.checked)} className="rounded accent-primary-500" />Allow public lookup (name + code)</label>
+              <label className="flex items-center gap-2 text-xs text-foreground-700 cursor-pointer"><input type="checkbox" disabled={audience === 'none'} checked={allowPublicLookup} onChange={(e) => setAllowPublicLookup(e.target.checked)} className="rounded accent-primary-500" />Allow public lookup (name + code)</label>
               {allowPublicLookup && (
                 <p className="text-[11px] text-amber-600 mt-1 ml-6"><i className="ri-error-warning-line mr-1" />Public lookup is accessible to anyone with a guest&rsquo;s name and lookup code. Use with caution.</p>
               )}
             </div>
           </div>
         </div>
+
+        {(!portalVisible || audience === 'none') && (
+          <p className="text-sm mb-4" role="status">Guest portal seating is hidden. Publishing does not enable it or change your reveal settings.</p>
+        )}
 
         {/* Publication status */}
         {publication && (
@@ -245,7 +264,7 @@ export default function SeatingPublishPage() {
                 <p className="text-xs text-foreground-500">Published {publication.published_at ? new Date(publication.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'just now'}</p>
               </div>
             </div>
-            <button onClick={handleUnpublish} className="btn-outline text-xs py-2 text-red-600 border-red-200 hover:bg-red-50 cursor-pointer whitespace-nowrap"><i className="ri-close-circle-line mr-1.5" />Unpublish & return to working</button>
+            <button disabled={publishing} onClick={() => changePublication(false)} className="btn-outline text-xs py-2 text-red-600 border-red-200 hover:bg-red-50 cursor-pointer whitespace-nowrap"><i className="ri-close-circle-line mr-1.5" />Unpublish & return to working</button>
           </div>
         )}
 
@@ -256,7 +275,7 @@ export default function SeatingPublishPage() {
         {/* Publish button */}
         {!publication || publication.status === 'disabled' ? (
           <button
-            onClick={handlePublish}
+            onClick={() => changePublication(true)}
             disabled={publishing || hasBlockers}
             className="w-full sm:w-auto px-6 py-3 bg-accent-500 text-white rounded-lg text-sm font-label font-semibold hover:bg-accent-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
           >

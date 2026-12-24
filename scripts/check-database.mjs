@@ -1,3 +1,4 @@
+import { checkSeatingPublication } from './check-seating-publication.mjs';
 import { checkEntitlements } from './check-entitlements.mjs';
 import checkSchema from "./check-schema-contract.cjs";
 import { PGlite } from "@electric-sql/pglite";
@@ -163,6 +164,7 @@ create or replace function net.http_post(url text, body jsonb default '{}', para
   );
   // Existing delivery/aftercare tests exercise a valid paid wedding.
   await db.query("insert into public.wedora_subscriptions(wedding_id,user_id,plan_key,status,stripe_subscription_id,current_period_end) values($1,$2,'luxury','active','sub_fixture',now()+interval '1 month')", [wedding, owner]);
+  await checkSeatingPublication(db, owner, viewer, wedding, otherWedding);
   await db.query(
     "insert into public.wedding_member_invitations(wedding_id,email,invited_email,role,status,token_hash,expires_at) values($1,'stranger@test.invalid','stranger@test.invalid','collaborator','pending',$2,now()+interval '1 day')",
     [wedding, "a".repeat(64)],

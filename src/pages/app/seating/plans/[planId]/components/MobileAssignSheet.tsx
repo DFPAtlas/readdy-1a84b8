@@ -126,7 +126,7 @@ export default function MobileAssignSheet({
               <div className="w-12 h-12 mx-auto flex items-center justify-center rounded-full bg-accent-100 text-accent-600 mb-3">
                 <i className="ri-check-double-line text-lg" />
               </div>
-              <p className="text-sm text-foreground-500">All guests seated!</p>
+              <p className="text-sm text-foreground-500">{unseatedGuests.length === 0 ? 'All guests seated!' : 'No unseated guests match your search or filters.'}</p>
             </div>
           ) : (
             <div className="p-2 space-y-1">

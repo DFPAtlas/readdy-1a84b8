@@ -20,7 +20,7 @@ export const coreFeatures = [
     icon: 'ri-group-line',
   },
   {
-    title: 'Invitations &amp; RSVPs',
+    title: 'Invitations & RSVPs',
     description: 'Send personalised invitations and collect structured replies through secure guest links.',
     icon: 'ri-mail-send-line',
   },
@@ -45,20 +45,20 @@ export const guestJourneySteps = [
   { step: 1, title: 'Receive invitation', description: 'Guests receive a personal invitation link to their wedding page.' },
   { step: 2, title: 'Open personal wedding page', description: 'Each guest sees a personalised welcome with all the essential details.' },
   { step: 3, title: 'Confirm attendance', description: 'A simple RSVP form captures attendance, meal choices and dietary needs.' },
-  { step: 4, title: 'Choose meals &amp; submit requirements', description: 'Guests select their preferred menu options and share any special requirements.' },
-  { step: 5, title: 'Review travel &amp; accommodation', description: 'Browse approved hotels, restaurants and transport options on an interactive map.' },
+  { step: 4, title: 'Choose meals & submit requirements', description: 'Guests select their preferred menu options and share any special requirements.' },
+  { step: 5, title: 'Review travel & accommodation', description: 'Browse approved hotels, restaurants and transport options on an interactive map.' },
   { step: 6, title: 'Receive important updates', description: 'The couple sends timely updates about schedules, venues and last-minute changes.' },
   { step: 7, title: 'Access wedding-day information', description: 'Everything guests need on the day — timings, locations, contacts and more.' },
 ];
 
 export const travelCategories = [
   'Wedding venues',
-  'Hotels &amp; guest houses',
-  'Restaurants &amp; cafés',
-  'Pubs &amp; bars',
+  'Hotels & guest houses',
+  'Restaurants & cafés',
+  'Pubs & bars',
   'Taxi services',
   'Parking',
-  'Train &amp; bus stations',
+  'Train & bus stations',
   'Airports',
   'Pharmacies',
   'Supermarkets',
@@ -68,12 +68,12 @@ export const travelCategories = [
 
 export const mapPreviewListings = [
   { name: 'The Orangery', category: 'Wedding venues', type: 'venue' },
-  { name: 'The Grand Hotel', category: 'Hotels &amp; guest houses', type: 'hotel' },
-  { name: 'Riverside Inn', category: 'Hotels &amp; guest houses', type: 'hotel' },
-  { name: 'The Ivy Brasserie', category: 'Restaurants &amp; cafés', type: 'restaurant' },
-  { name: 'The Old Post Office', category: 'Pubs &amp; bars', type: 'pub' },
+  { name: 'The Grand Hotel', category: 'Hotels & guest houses', type: 'hotel' },
+  { name: 'Riverside Inn', category: 'Hotels & guest houses', type: 'hotel' },
+  { name: 'The Ivy Brasserie', category: 'Restaurants & cafés', type: 'restaurant' },
+  { name: 'The Old Post Office', category: 'Pubs & bars', type: 'pub' },
   { name: 'Market Square Car Park', category: 'Parking', type: 'parking' },
-  { name: 'Bath Spa Station', category: 'Train &amp; bus stations', type: 'station' },
+  { name: 'Bath Spa Station', category: 'Train & bus stations', type: 'station' },
 ];
 
 export const approvalActions = [

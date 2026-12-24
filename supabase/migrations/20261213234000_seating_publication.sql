@@ -1,0 +1,100 @@
+-- Keep version, publication, plan state and activity together under the caller's RLS policies.
+create or replace function public.set_seating_publication(
+  p_wedding_id uuid, p_plan_id uuid, p_revision numeric, p_publish boolean,
+  p_audience text, p_public_lookup boolean, p_publication_id uuid default null
+) returns jsonb language plpgsql security invoker set search_path = ''
+as $$
+declare
+  v_plan public.seating_plans%rowtype;
+  v_pub public.seating_publications%rowtype;
+  v_version uuid;
+  v_next numeric;
+  v_lookup boolean := p_audience = 'secure_portal' and coalesce(p_public_lookup, false);
+begin
+  if auth.uid() is null or not coalesce(public.has_wedding_role(p_wedding_id, array['owner','partner','planner']), false) then
+    raise exception 'Seating publication requires wedding edit access';
+  end if;
+  select * into strict v_plan from public.seating_plans
+    where id = p_plan_id and wedding_id = p_wedding_id and archived_at is null for update;
+  if v_plan.revision is distinct from p_revision or p_publish is null then
+    raise exception 'Reload this seating plan before continuing';
+  end if;
+
+  if p_publish then
+    if p_audience is null or p_audience not in ('secure_portal','none') then
+      raise exception 'Invalid seating audience';
+    end if;
+    if exists (select 1 from public.seating_publications where wedding_id = p_wedding_id
+      and seating_plan_id = p_plan_id and status = 'published' and disabled_at is null) then
+      raise exception 'Plan already published';
+    end if;
+    if exists (
+      select 1 from public.guests g
+      where g.wedding_id = p_wedding_id and g.status = 'active' and g.rsvp_status = 'accepted'
+        and not exists (select 1 from public.seating_assignments a
+          where a.wedding_id = p_wedding_id and a.plan_id = p_plan_id and a.guest_id = g.id)
+    ) then raise exception 'Confirmed guests still need seats'; end if;
+    if exists (
+      select 1 from public.seating_assignments a
+      left join public.seating_tables t on t.id = a.table_id and t.plan_id = a.plan_id
+        and t.wedding_id = a.wedding_id and t.archived_at is null
+      left join public.guests g on g.id = a.guest_id and g.wedding_id = a.wedding_id
+      where a.plan_id = p_plan_id and a.wedding_id = p_wedding_id
+        and (t.id is null or g.id is null or g.status <> 'active' or g.rsvp_status = 'declined')
+    ) then raise exception 'Check assigned guests and tables'; end if;
+    if exists (select 1 from public.seating_assignments where plan_id = p_plan_id
+      and wedding_id = p_wedding_id group by guest_id having count(*) > 1) then
+      raise exception 'Duplicate seating assignments';
+    end if;
+    if exists (
+      select 1 from public.seating_tables t join public.seating_assignments a
+        on a.table_id = t.id and a.plan_id = t.plan_id and a.wedding_id = t.wedding_id
+      where t.plan_id = p_plan_id and t.wedding_id = p_wedding_id
+      group by t.id, t.capacity having count(*) > coalesce(t.capacity, 0)
+    ) then raise exception 'Table capacity exceeded'; end if;
+    if exists (select 1 from public.seating_conflicts where wedding_id = p_wedding_id
+      and seating_plan_id = p_plan_id and severity = 'critical' and status in ('open','reviewed')) then
+      raise exception 'Resolve critical conflicts first';
+    end if;
+
+    select greatest(coalesce(v_plan.revision, 0), coalesce(max(version_number), 0)) + 1
+      into v_next from public.seating_plan_versions
+      where wedding_id = p_wedding_id and seating_plan_id = p_plan_id;
+    insert into public.seating_plan_versions
+      (wedding_id, seating_plan_id, version_number, label, reason, source_revision, snapshot_data)
+    values (p_wedding_id, p_plan_id, v_next, 'Published version ' || v_next, 'plan_published',
+      v_plan.revision, jsonb_build_object('action','publish','timestamp',now(),
+        'assignments', coalesce((select jsonb_agg(jsonb_build_object('guest_id', guest_id,
+          'table_id', table_id, 'seat_id', seating_seat_id)) from public.seating_assignments
+          where plan_id = p_plan_id and wedding_id = p_wedding_id), '[]'::jsonb))::text)
+    returning id into strict v_version;
+
+    insert into public.seating_publications
+      (wedding_id, seating_plan_id, seating_plan_version_id, linked_event_id, status,
+       published_at, publication_revision, audience_settings, lookup_settings)
+    values (p_wedding_id, p_plan_id, v_version, v_plan.linked_event_id, 'published', now(), v_next,
+      jsonb_build_object('audience', p_audience, 'allow_public_lookup', v_lookup,
+        'emergency_disable', p_audience = 'none'),
+      jsonb_build_object('mode', case when v_lookup then 'name_code' else 'secure_portal' end,
+        'reveal_table', p_audience <> 'none', 'reveal_seat', p_audience <> 'none', 'reveal_companions', false))
+    returning * into strict v_pub;
+    update public.seating_plans set status = 'published', is_published = true,
+      published_at = now(), revision = v_next, updated_at = now()
+      where id = p_plan_id and wedding_id = p_wedding_id returning * into strict v_plan;
+  else
+    update public.seating_publications set status = 'disabled', disabled_at = now(), updated_at = now()
+      where id = p_publication_id and wedding_id = p_wedding_id and seating_plan_id = p_plan_id
+        and status = 'published' and disabled_at is null returning * into strict v_pub;
+    update public.seating_plans set status = 'working', is_published = false,
+      is_working = true, published_at = null, updated_at = now()
+      where id = p_plan_id and wedding_id = p_wedding_id returning * into strict v_plan;
+  end if;
+  insert into public.seating_activity_log(wedding_id, seating_plan_id, actor_user_id, action, summary)
+    values (p_wedding_id, p_plan_id, auth.uid(),
+      case when p_publish then 'plan_published' else 'plan_unpublished' end,
+      case when p_publish then 'Plan published as revision ' || v_next else 'Publication disabled' end);
+  return jsonb_build_object('plan', to_jsonb(v_plan), 'publication', case when p_publish then to_jsonb(v_pub) end);
+end;
+$$;
+revoke all on function public.set_seating_publication(uuid,uuid,numeric,boolean,text,boolean,uuid) from public, anon;
+grant execute on function public.set_seating_publication(uuid,uuid,numeric,boolean,text,boolean,uuid) to authenticated;
