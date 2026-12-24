@@ -6,8 +6,8 @@ import { supabase } from '@/lib/supabase';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
-import { formatMajor, toMinor, sumMinor, type CurrencyCode } from '@/lib/budgetMoney';
-import type { BudgetScenario, BudgetCategory, BudgetExpense } from '@/types/budget';
+import { formatMajor, formatMinor, toMinor, sumMinor, type CurrencyCode } from '@/lib/budgetMoney';
+import type { BudgetScenario, BudgetCategory } from '@/types/budget';
 
 // ── Normal (Supabase) Scenarios page ──
 function NormalBudgetScenariosPage() {
@@ -17,7 +17,7 @@ function NormalBudgetScenariosPage() {
   const [error, setError] = useState('');
   const [scenarios, setScenarios] = useState<BudgetScenario[]>([]);
   const [categories, setCategories] = useState<BudgetCategory[]>([]);
-  const [expenses, setExpenses] = useState<BudgetExpense[]>([]);
+  const [plannedTotal, setPlannedTotal] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
   const [createForm, setCreateForm] = useState({ name: '', total_budget: '', guest_count: '' });
   const [createError, setCreateError] = useState('');
@@ -32,16 +32,17 @@ function NormalBudgetScenariosPage() {
     if (!weddingId) { setLoading(false); return; }
     const fetchAll = async () => {
       try {
-        const [scRes, cRes, eRes] = await Promise.all([
+        const [scRes, cRes, bRes] = await Promise.all([
           supabase.from('budget_scenarios').select('*').eq('wedding_id', weddingId).order('created_at', { ascending: false }),
           supabase.from('budget_categories').select('*').eq('wedding_id', weddingId).eq('status', 'active').order('sort_order'),
-          supabase.from('budget_expenses').select('*').eq('wedding_id', weddingId).eq('status', 'active'),
+          supabase.from('wedding_budgets').select('planned_total').eq('wedding_id', weddingId).maybeSingle(),
         ]);
         if (cancelled) return;
-        if (scRes.error) throw scRes.error;
+        const loadError = scRes.error || cRes.error || bRes.error;
+        if (loadError) throw loadError;
         setScenarios((scRes.data || []) as BudgetScenario[]);
         setCategories((cRes.data || []) as BudgetCategory[]);
-        setExpenses((eRes.data || []) as BudgetExpense[]);
+        setPlannedTotal(bRes.data?.planned_total || 0);
       } catch (err: unknown) {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load');
       } finally {
@@ -52,8 +53,9 @@ function NormalBudgetScenariosPage() {
     return () => { cancelled = true; };
   }, [weddingId]);
 
-  const currentPlanned = sumMinor(categories.map((c) => c.planned_amount));
-  const currentCommitted = sumMinor(expenses.filter((e) => ['booked', 'deposit_paid', 'part_paid', 'paid'].includes(e.payment_status)).map((e) => e.agreed_amount || e.quoted_amount || 0));
+  // Scenarios are whole-budget totals, so compare them with the configured budget, not the sum of its categories.
+  const allocatedMinor = sumMinor(categories.map((c) => c.planned_amount));
+  const baselineMinor = toMinor(plannedTotal) || allocatedMinor;
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,7 +66,10 @@ function NormalBudgetScenariosPage() {
     try {
       const allocations: Record<string, number> = {};
       categories.forEach((cat) => {
-        allocations[cat.category_key] = cat.suggested_percentage;
+        // Share of the current budget, so contingency isn't counted twice and edited amounts are respected.
+        allocations[cat.category_key] = baselineMinor > 0
+          ? Math.round((toMinor(cat.planned_amount) / baselineMinor) * 10000) / 100
+          : cat.suggested_percentage;
       });
       const { data, error: insErr } = await supabase.from('budget_scenarios').insert({
         wedding_id: weddingId,
@@ -144,14 +149,17 @@ function NormalBudgetScenariosPage() {
               <tbody>
                 <tr className="border-b border-secondary-100 bg-accent-50/20">
                   <td className="py-2.5 px-3"><span className="text-xs font-label font-semibold text-accent-700">Current budget</span></td>
-                  <td className="py-2.5 px-3 text-right text-xs font-label text-foreground-700">{formatMajor(currentPlanned, currency)}</td>
+                  <td className="py-2.5 px-3 text-right text-xs font-label text-foreground-700">
+                    {formatMinor(baselineMinor, currency)}
+                    {allocatedMinor !== baselineMinor && <span className="block text-foreground-400">{formatMinor(allocatedMinor, currency)} allocated</span>}
+                  </td>
                   <td className="py-2.5 px-3 text-right text-xs text-foreground-500">—</td>
                   <td className="py-2.5 px-3 text-right text-xs text-foreground-500">—</td>
                   <td className="py-2.5 px-3 text-right text-xs text-foreground-400">baseline</td>
                   <td className="py-2.5 px-3" />
                 </tr>
                 {scenarios.map((s) => {
-                  const diff = s.total_budget - currentPlanned;
+                  const diff = toMinor(s.total_budget) - baselineMinor;
                   const perHead = s.guest_count && s.guest_count > 0 ? s.total_budget / s.guest_count : null;
                   return (
                     <tr key={s.id} className={`border-b border-secondary-50 hover:bg-background-50 cursor-pointer ${selectedScenario?.id === s.id ? 'bg-primary-50/20' : ''}`} onClick={() => setSelectedScenario(selectedScenario?.id === s.id ? null : s)}>
@@ -160,7 +168,7 @@ function NormalBudgetScenariosPage() {
                       <td className="py-2.5 px-3 text-right text-xs text-foreground-500">{s.guest_count || '—'}</td>
                       <td className="py-2.5 px-3 text-right text-xs text-foreground-500">{perHead ? formatMajor(perHead, currency, true) : '—'}</td>
                       <td className={`py-2.5 px-3 text-right text-xs font-label ${diff > 0 ? 'text-red-600' : diff < 0 ? 'text-emerald-600' : 'text-foreground-500'}`}>
-                        {diff === 0 ? 'Same' : `${diff > 0 ? '+' : ''}${formatMajor(Math.abs(diff), currency)}`}
+                        {diff === 0 ? 'Same' : `${diff > 0 ? '+' : ''}${formatMinor(diff, currency)}`}
                       </td>
                       <td className="py-2.5 px-3 text-center">
                         <button onClick={(ev) => { ev.stopPropagation(); handleDelete(s.id); }} className="w-6 h-6 flex items-center justify-center rounded text-foreground-400 hover:text-red-600 hover:bg-red-50 cursor-pointer" title="Delete"><i className="ri-delete-bin-line text-xs" /></button>
@@ -195,7 +203,7 @@ function NormalBudgetScenariosPage() {
                   {scenarioCategoryAmounts(selectedScenario).map((sc) => {
                     const curCat = categories.find((c) => c.category_key === sc.key);
                     const curAmt = curCat?.planned_amount || 0;
-                    const diff = sc.amount - curAmt;
+                    const diff = toMinor(sc.amount) - toMinor(curAmt);
                     return (
                       <tr key={sc.key} className="border-b border-secondary-50">
                         <td className="py-2 px-3 text-xs text-foreground-700">{curCat?.name || sc.key}</td>
@@ -203,7 +211,7 @@ function NormalBudgetScenariosPage() {
                         <td className="py-2 px-3 text-right text-xs font-label text-foreground-800">{formatMajor(sc.amount, currency)}</td>
                         <td className="py-2 px-3 text-right text-xs text-foreground-500">{formatMajor(curAmt, currency)}</td>
                         <td className={`py-2 px-3 text-right text-xs font-label ${diff > 0 ? 'text-red-600' : diff < 0 ? 'text-emerald-600' : 'text-foreground-400'}`}>
-                          {diff === 0 ? '—' : `${diff > 0 ? '+' : ''}${formatMajor(Math.abs(diff), currency)}`}
+                          {diff === 0 ? '—' : `${diff > 0 ? '+' : ''}${formatMinor(diff, currency)}`}
                         </td>
                       </tr>
                     );
@@ -237,7 +245,7 @@ function NormalBudgetScenariosPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-label text-foreground-600 mb-1">Total budget (£) *</label>
-                  <input type="number" value={createForm.total_budget} onChange={(e) => setCreateForm({ ...createForm, total_budget: e.target.value })} className="w-full px-3 py-2.5 rounded-lg border border-secondary-200 bg-white text-sm text-foreground-900 focus:outline-none focus:border-primary-400" placeholder={formatMajor(currentPlanned, currency).replace('£', '')} min="0" step="100" />
+                  <input type="number" value={createForm.total_budget} onChange={(e) => setCreateForm({ ...createForm, total_budget: e.target.value })} className="w-full px-3 py-2.5 rounded-lg border border-secondary-200 bg-white text-sm text-foreground-900 focus:outline-none focus:border-primary-400" placeholder={formatMinor(baselineMinor, currency).replace('£', '')} min="0" step="0.01" />
                 </div>
                 <div>
                   <label className="block text-xs font-label text-foreground-600 mb-1">Guest count (optional)</label>

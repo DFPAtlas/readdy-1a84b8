@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { isDemoMode } from '@/demo/demoConfig';
-import { formatMajor, toMinor, sumMinor, type CurrencyCode } from '@/lib/budgetMoney';
+import { formatMajor, formatMinor, pctMinor, toMinor, sumMinor, type CurrencyCode } from '@/lib/budgetMoney';
 import type { BudgetCategory, BudgetExpense, ExpenseStatus } from '@/types/budget';
 import type { DemoExpense, DemoBudgetCategory } from '@/demo/demoTypes';
 
@@ -224,8 +224,9 @@ function NormalBudgetCategoriesPage() {
                     {categories.map((cat) => {
                       const catExps = expenses.filter((e) => e.category_id === cat.id && e.status === 'active');
                       const catCommittedMinor = sumMinor(catExps.map((e) => e.agreed_amount || e.quoted_amount || 0));
-                      const catVarMinor = toMinor(catCommittedMinor) - toMinor(cat.planned_amount);
-                      const catPct = cat.planned_amount > 0 ? Math.min(100, Math.round((catCommittedMinor / cat.planned_amount) * 100)) : 0;
+                      const plannedMinor = toMinor(cat.planned_amount);
+                      const catVarMinor = catCommittedMinor - plannedMinor;
+                      const catPct = Math.min(100, pctMinor(catCommittedMinor, plannedMinor));
                       return (
                         <tr key={cat.id} className="border-b border-background-100 hover:bg-background-50">
                           <td className="py-2.5 px-3">
@@ -233,9 +234,9 @@ function NormalBudgetCategoriesPage() {
                             <span className="text-xs text-foreground-400 ml-1">({catExps.length})</span>
                           </td>
                           <td className="py-2.5 px-3 text-right text-xs font-label text-foreground-700">{formatMajor(cat.planned_amount, currency)}</td>
-                          <td className="py-2.5 px-3 text-right text-xs font-label text-foreground-700">{formatMajor(catCommittedMinor, currency)}</td>
+                          <td className="py-2.5 px-3 text-right text-xs font-label text-foreground-700">{formatMinor(catCommittedMinor, currency)}</td>
                           <td className={`py-2.5 px-3 text-right text-xs font-label ${catVarMinor > 0 ? 'text-red-600' : catVarMinor < 0 ? 'text-emerald-600' : 'text-foreground-500'}`}>
-                            {catVarMinor === 0 ? '—' : `${catVarMinor > 0 ? '+' : ''}${formatMajor(Math.abs(catVarMinor), currency)}`}
+                            {catVarMinor === 0 ? '—' : `${catVarMinor > 0 ? '+' : ''}${formatMinor(catVarMinor, currency)}`}
                           </td>
                           <td className="py-2.5 px-3">
                             <div className="w-full h-1.5 bg-secondary-100 rounded-full overflow-hidden">
