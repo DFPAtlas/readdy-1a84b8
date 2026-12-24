@@ -1,13 +1,30 @@
 import type * as React from "react";
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import AppShell from '@/components/feature/AppShell';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
+import { oneRelation } from '@/lib/relations';
 import { supabase } from '@/lib/supabase';
 import type { SeatingPlan } from '@/types/seating';
 import { EVENT_TYPE_LABELS, PLAN_STATUS_LABELS, PLAN_STATUS_COLOURS } from '@/types/seating';
 
 interface SearchResult { guest_name: string; table_number: number | null; table_name: string; seat_label: string | null; meal_choice: string | null; }
+
+const GUEST_COLUMNS = 'guests!inner(full_name, meal_choice), seating_tables!inner(table_number, name), seating_seats(seat_label)';
+
+const findAssignments = (planId: string, weddingId: string) =>
+  supabase.from('seating_assignments').select(GUEST_COLUMNS).eq('plan_id', planId).eq('wedding_id', weddingId);
+
+type AssignmentRow = NonNullable<Awaited<ReturnType<typeof findAssignments>>['data']>[number];
+
+function toResult(row: AssignmentRow): SearchResult {
+  const guest = oneRelation(row.guests);
+  const table = oneRelation(row.seating_tables);
+  return {
+    guest_name: guest?.full_name || 'Guest', table_number: table?.table_number || null, table_name: table?.name || '',
+    seat_label: oneRelation(row.seating_seats)?.seat_label || null, meal_choice: guest?.meal_choice || null,
+  };
+}
 
 export default function DayModePage() {
   const { planId } = useParams<{ planId: string }>();
@@ -22,50 +39,75 @@ export default function DayModePage() {
   const [tableGuests, setTableGuests] = useState<SearchResult[]>([]);
   const [tables, setTables] = useState<Array<{ id: string; table_number: number | null; name: string }>>([]);
   const [tableName, setTableName] = useState('');
+  const [searchError, setSearchError] = useState('');
+  const [tableStatus, setTableStatus] = useState<'loading' | 'ready' | 'error'>('ready');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  // Only the latest request may update the screen, so a slow reply can't show the wrong table.
+  const latestSearch = useRef(0);
+  const latestTable = useRef(0);
 
   useEffect(() => {
     if (!weddingId || !planId) return;
+    let active = true;
     (async () => {
-      const { data: p } = await supabase.from('seating_plans').select('*').eq('id', planId).eq('wedding_id', weddingId).maybeSingle();
-      if (p) setPlan(p as SeatingPlan);
-      const { data: t } = await supabase.from('seating_tables').select('id, table_number, name').eq('plan_id', planId).order('table_number');
-      if (t) setTables(t as Array<{ id: string; table_number: number | null; name: string }>);
+      try {
+        const [planRes, tablesRes] = await Promise.all([
+          supabase.from('seating_plans').select('*').eq('id', planId).eq('wedding_id', weddingId).maybeSingle(),
+          supabase.from('seating_tables').select('id, table_number, name').eq('plan_id', planId).eq('wedding_id', weddingId).order('table_number'),
+        ]);
+        if (!active) return;
+        const error = planRes.error || tablesRes.error;
+        if (error) throw error;
+
+        setPlan(planRes.data as SeatingPlan | null);
+        setTables(tablesRes.data || []);
+        setLoadError('');
+      } catch {
+        if (active) setLoadError('Could not load this seating plan. Please retry.');
+      } finally {
+        if (active) setLoading(false);
+      }
     })();
-  }, [weddingId, planId]);
+    return () => { active = false; };
+  }, [weddingId, planId, attempt]);
 
   const handleSearch = useCallback(async () => {
-    if (!search.trim() || !planId) return;
+    if (!search.trim() || !planId || !weddingId) return;
+    const request = ++latestSearch.current;
+    const { data, error } = await findAssignments(planId, weddingId).ilike('guests.full_name', '%' + search.trim() + '%').limit(20);
+    if (request !== latestSearch.current) return;
+    setSearchError(error ? 'Could not search guests. Please try again.' : '');
+    setResults((data || []).map(toResult));
     setSearched(true);
-    const { data } = await supabase.from('seating_assignments').select('guests!inner(full_name, meal_choice), seating_tables!inner(table_number, name), seating_seats(seat_label)').eq('plan_id', planId).ilike('guests.full_name', '%' + search.trim() + '%').limit(20);
-    if (data) {
-      const r = (data as Array<{ guests: Array<{ full_name: string; meal_choice: string | null }>; seating_tables: Array<{ table_number: number | null; name: string }>; seating_seats: Array<{ seat_label: string | null }> | null }>).map((row) => ({
-        guest_name: row.guests[0].full_name, table_number: row.seating_tables[0].table_number, table_name: row.seating_tables[0].name,
-        seat_label: row.seating_seats?.[0]?.seat_label || null, meal_choice: row.guests[0].meal_choice,
-      }));
-      setResults(r);
-    } else { setResults([]); }
-  }, [search, planId]);
+  }, [search, planId, weddingId]);
 
   const loadTableGuests = useCallback(async (tableId: string, tName: string) => {
+    if (!planId || !weddingId) return;
+    const request = ++latestTable.current;
     setSelectedTableId(tableId);
     setTableName(tName);
-    const { data } = await supabase.from('seating_assignments').select('guests!inner(full_name, meal_choice), seating_tables!inner(table_number, name), seating_seats(seat_label)').eq('plan_id', planId).eq('table_id', tableId);
-    if (data) {
-      const r = (data as Array<{ guests: Array<{ full_name: string; meal_choice: string | null }>; seating_tables: Array<{ table_number: number | null; name: string }>; seating_seats: Array<{ seat_label: string | null }> | null }>).map((row) => ({
-        guest_name: row.guests[0].full_name, table_number: row.seating_tables[0].table_number, table_name: row.seating_tables[0].name,
-        seat_label: row.seating_seats?.[0]?.seat_label || null, meal_choice: row.guests[0].meal_choice,
-      }));
-      setTableGuests(r);
-    }
-  }, [planId]);
+    setTableGuests([]);
+    setTableStatus('loading');
+    const { data, error } = await findAssignments(planId, weddingId).eq('table_id', tableId);
+    if (request !== latestTable.current) return;
+    setTableGuests((data || []).map(toResult));
+    setTableStatus(error ? 'error' : 'ready');
+  }, [planId, weddingId]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter') handleSearch(); };
 
   const statusColour = plan ? PLAN_STATUS_COLOURS[plan.status] : '';
   const statusLabel = plan ? PLAN_STATUS_LABELS[plan.status] : '';
 
-  if (weddingLoading) {
+  const retry = () => { setLoading(true); setAttempt((n) => n + 1); };
+
+  if (weddingLoading || (weddingId && loading)) {
     return <AppShell><div className="h-[calc(100vh-80px)] flex items-center justify-center"><i className="ri-loader-4-line animate-spin text-xl text-foreground-400" /></div></AppShell>;
+  }
+  if (loadError) {
+    return <AppShell><div role="alert" className="h-[calc(100vh-80px)] flex flex-col items-center justify-center"><p className="text-sm text-foreground-500 mb-4">{loadError}</p><button onClick={retry} className="btn-outline text-xs py-2 cursor-pointer whitespace-nowrap">Retry</button></div></AppShell>;
   }
   if (!plan) {
     return <AppShell><div className="h-[calc(100vh-80px)] flex flex-col items-center justify-center"><p className="text-sm text-foreground-500 mb-4">Plan not found</p><button onClick={() => navigate('/app/seating')} className="btn-outline text-xs py-2 cursor-pointer whitespace-nowrap">Back</button></div></AppShell>;
@@ -93,7 +135,7 @@ export default function DayModePage() {
           </div>
           {searched && (
             <div className="mt-4">
-              {results.length === 0 ? <p className="text-xs text-foreground-400">No guests found matching &ldquo;{search}&rdquo;.</p> : (
+              {searchError ? <p role="alert" className="text-xs text-red-600">{searchError}</p> : results.length === 0 ? <p className="text-xs text-foreground-400">No guests found matching &ldquo;{search}&rdquo;.</p> : (
                 <div className="space-y-2">
                   {results.map((r, i) => (
                     <div key={i} className="flex items-center justify-between py-2 px-3 bg-background-50 rounded-lg">
@@ -128,9 +170,12 @@ export default function DayModePage() {
         </div>
 
         {/* Selected table guests */}
-        {selectedTableId && tableGuests.length > 0 && (
+        {selectedTableId && (
           <div className="card-default">
             <h2 className="font-label text-sm font-semibold text-foreground-900 mb-3">Table {tableName} guests</h2>
+            {tableStatus === 'loading' && <p className="text-xs text-foreground-400">Loading guests…</p>}
+            {tableStatus === 'error' && <p role="alert" className="text-xs text-red-600">Could not load this table. Please select it again.</p>}
+            {tableStatus === 'ready' && tableGuests.length === 0 && <p className="text-xs text-foreground-400">No guests assigned</p>}
             <div className="space-y-1">
               {tableGuests.map((g, i) => (
                 <div key={i} className="flex items-center justify-between py-2 px-3 bg-background-50 rounded-lg text-sm">

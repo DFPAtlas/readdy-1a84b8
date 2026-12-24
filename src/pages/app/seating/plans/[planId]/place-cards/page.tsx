@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import AppShell from '@/components/feature/AppShell';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
+import { oneRelation } from '@/lib/relations';
 import { supabase } from '@/lib/supabase';
 import type { SeatingPlan, PlaceCardConfig, CardTheme } from '@/types/seating';
 import { CARD_THEME_LABELS } from '@/types/seating';
@@ -20,10 +21,13 @@ const THEME_STYLES: Record<CardTheme, { bg: string; border: string; text: string
 export default function PlaceCardsPage() {
   const { planId } = useParams<{ planId: string }>();
   const navigate = useNavigate();
-  const { weddingId } = useActiveWedding();
+  const { weddingId, loading: weddingLoading } = useActiveWedding();
 
   const [plan, setPlan] = useState<SeatingPlan | null>(null);
-  const [guests, setGuests] = useState<PlaceCardGuest[]>([]);
+  const [allGuests, setAllGuests] = useState<PlaceCardGuest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [config, setConfig] = useState<PlaceCardConfig>({
     showTableNumber: true, showSeatLabel: false, showMealMarker: false,
     showDietaryMarker: false, showCoupleNames: true, showWeddingDate: false,
@@ -35,43 +39,64 @@ export default function PlaceCardsPage() {
 
   useEffect(() => {
     if (!weddingId || !planId) return;
+    let active = true;
     (async () => {
-      const { data: p } = await supabase.from('seating_plans').select('*').eq('id', planId).eq('wedding_id', weddingId).maybeSingle();
-      if (p) setPlan(p as SeatingPlan);
+      try {
+        const [planRes, assignsRes, tablesRes, seatsRes] = await Promise.all([
+          supabase.from('seating_plans').select('*').eq('id', planId).eq('wedding_id', weddingId).maybeSingle(),
+          supabase.from('seating_assignments').select('guests!inner(id, full_name, guest_type, meal_choice, dietary_requirements), table_id, seating_seat_id').eq('plan_id', planId).eq('wedding_id', weddingId),
+          supabase.from('seating_tables').select('id, table_number, name').eq('plan_id', planId).eq('wedding_id', weddingId),
+          supabase.from('seating_seats').select('id, seat_label').eq('seating_plan_id', planId).eq('wedding_id', weddingId),
+        ]);
+        if (!active) return;
+        const error = planRes.error || assignsRes.error || tablesRes.error || seatsRes.error;
+        if (error) throw error;
 
-      const { data: a } = await supabase.from('seating_assignments').select('guests!inner(id, full_name, guest_type, meal_choice, dietary_requirements), table_id, seating_seat_id').eq('plan_id', planId);
-      const { data: t } = await supabase.from('seating_tables').select('id, table_number, name').eq('plan_id', planId);
-      const { data: s } = await supabase.from('seating_seats').select('id, seat_label, seat_number').eq('seating_plan_id', planId);
+        const tableMap = new Map((tablesRes.data || []).map((table) => [table.id, table]));
+        const seatMap = new Map((seatsRes.data || []).map((seat) => [seat.id, seat]));
 
-      const tableMap = new Map((t || []).map((tbl: { id: string; table_number: number | null; name: string }) => [tbl.id, tbl]));
-      const seatMap = new Map((s || []).map((se: { id: string; seat_label: string | null; seat_number: number | null }) => [se.id, se]));
-
-      const gs: PlaceCardGuest[] = (a || []).map((row: { guests: Array<{ id: string; full_name: string; guest_type: string; meal_choice: string | null; dietary_requirements: string | null }>; table_id: string; seating_seat_id: string | null }) => {
-        const seat = row.seating_seat_id ? seatMap.get(row.seating_seat_id) : null;
-        const tbl = tableMap.get(row.table_id);
-        return {
-          id: row.guests[0].id, name: row.guests[0].full_name, guest_type: row.guests[0].guest_type,
-          table_number: tbl?.table_number || null, table_name: tbl?.name || '',
-          seat_label: seat?.seat_label || null, meal_choice: row.guests[0].meal_choice,
-          dietary: row.guests[0].dietary_requirements,
-        };
-      });
-
-      let filtered = gs;
-      if (!config.includeChildren) filtered = filtered.filter((g) => g.guest_type !== 'child' && g.guest_type !== 'infant');
-      if (config.excludeSuppliers) filtered = filtered.filter((g) => g.guest_type !== 'supplier');
-
-      if (config.sortBy === 'guest') filtered.sort((a, b) => a.name.localeCompare(b.name));
-      else if (config.sortBy === 'table') filtered.sort((a, b) => (a.table_number || 0) - (b.table_number || 0) || a.name.localeCompare(b.name));
-      else filtered.sort((a, b) => (a.seat_label || '').localeCompare(b.seat_label || ''));
-
-      setGuests(filtered);
+        setPlan(planRes.data as SeatingPlan | null);
+        setAllGuests((assignsRes.data || []).flatMap((row) => {
+          const guest = oneRelation(row.guests);
+          if (!guest) return [];
+          const table = tableMap.get(row.table_id);
+          return {
+            id: guest.id, name: guest.full_name, guest_type: guest.guest_type,
+            table_number: table?.table_number || null, table_name: table?.name || '',
+            seat_label: seatMap.get(row.seating_seat_id)?.seat_label || null,
+            meal_choice: guest.meal_choice, dietary: guest.dietary_requirements,
+          };
+        }));
+        setLoadError('');
+      } catch {
+        if (active) setLoadError('Could not load place cards. Please retry.');
+      } finally {
+        if (active) setLoading(false);
+      }
     })();
-  }, [weddingId, planId, config.includeChildren, config.excludeSuppliers, config.sortBy]);
+    return () => { active = false; };
+  }, [weddingId, planId, attempt]);
+
+  const guests = useMemo(() => {
+    const shown = allGuests.filter((g) => (config.includeChildren || (g.guest_type !== 'child' && g.guest_type !== 'infant'))
+      && (!config.excludeSuppliers || g.guest_type !== 'supplier'));
+
+    if (config.sortBy === 'guest') return shown.sort((a, b) => a.name.localeCompare(b.name));
+    if (config.sortBy === 'table') return shown.sort((a, b) => (a.table_number || 0) - (b.table_number || 0) || a.name.localeCompare(b.name));
+    return shown.sort((a, b) => (a.seat_label || '').localeCompare(b.seat_label || ''));
+  }, [allGuests, config.includeChildren, config.excludeSuppliers, config.sortBy]);
 
   const theme = THEME_STYLES[config.theme];
   const printCards = () => window.print();
 
+  const retry = () => { setLoading(true); setAttempt((n) => n + 1); };
+
+  if (weddingLoading || (weddingId && loading)) {
+    return <AppShell><div className="h-[calc(100vh-80px)] flex items-center justify-center"><i className="ri-loader-4-line animate-spin text-xl text-foreground-400" /></div></AppShell>;
+  }
+  if (loadError) {
+    return <AppShell><div role="alert" className="h-[calc(100vh-80px)] flex flex-col items-center justify-center"><p className="text-sm text-foreground-500 mb-4">{loadError}</p><button onClick={retry} className="btn-outline text-xs py-2 cursor-pointer whitespace-nowrap">Retry</button></div></AppShell>;
+  }
   if (!plan) {
     return <AppShell><div className="h-[calc(100vh-80px)] flex flex-col items-center justify-center"><p className="text-sm text-foreground-500 mb-4">Plan not found</p><button onClick={() => navigate('/app/seating')} className="btn-outline text-xs py-2 cursor-pointer whitespace-nowrap">Back</button></div></AppShell>;
   }

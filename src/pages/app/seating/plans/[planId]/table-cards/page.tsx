@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import AppShell from '@/components/feature/AppShell';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
+import { oneRelation } from '@/lib/relations';
 import { supabase } from '@/lib/supabase';
 import type { SeatingPlan, TableCardConfig, CardTheme } from '@/types/seating';
 import { CARD_THEME_LABELS } from '@/types/seating';
@@ -20,10 +21,13 @@ const THEME_STYLES: Record<CardTheme, { bg: string; border: string; text: string
 export default function TableCardsPage() {
   const { planId } = useParams<{ planId: string }>();
   const navigate = useNavigate();
-  const { weddingId } = useActiveWedding();
+  const { weddingId, loading: weddingLoading } = useActiveWedding();
 
   const [plan, setPlan] = useState<SeatingPlan | null>(null);
   const [tables, setTables] = useState<TableInfo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [config, setConfig] = useState<TableCardConfig>({
     showTableNumber: true, showTableName: true, showGuestList: true,
     showCoupleNames: true, showWeddingDate: false, showMonogram: false,
@@ -34,26 +38,44 @@ export default function TableCardsPage() {
 
   useEffect(() => {
     if (!weddingId || !planId) return;
+    let active = true;
     (async () => {
-      const { data: p } = await supabase.from('seating_plans').select('*').eq('id', planId).eq('wedding_id', weddingId).maybeSingle();
-      if (p) setPlan(p as SeatingPlan);
+      try {
+        const [planRes, tablesRes, assignsRes] = await Promise.all([
+          supabase.from('seating_plans').select('*').eq('id', planId).eq('wedding_id', weddingId).maybeSingle(),
+          supabase.from('seating_tables').select('id, table_number, name').eq('plan_id', planId).eq('wedding_id', weddingId).order('table_number'),
+          supabase.from('seating_assignments').select('guests!inner(full_name), table_id').eq('plan_id', planId).eq('wedding_id', weddingId),
+        ]);
+        if (!active) return;
+        const error = planRes.error || tablesRes.error || assignsRes.error;
+        if (error) throw error;
 
-      const { data: t } = await supabase.from('seating_tables').select('id, table_number, name').eq('plan_id', planId).order('table_number');
-      if (!t) return;
-
-      const { data: a } = await supabase.from('seating_assignments').select('guests!inner(full_name), table_id').eq('plan_id', planId);
-
-      const tablesWithGuests = (t as Array<{ id: string; table_number: number | null; name: string }>).map((table) => ({
-        id: table.id, table_number: table.table_number, name: table.name,
-        guests: (a || []).filter((as: { table_id: string }) => as.table_id === table.id).map((as: { guests: Array<{ full_name: string }> }) => as.guests[0].full_name),
-      }));
-      setTables(tablesWithGuests);
+        setPlan(planRes.data as SeatingPlan | null);
+        setTables((tablesRes.data || []).map((table) => ({
+          id: table.id, table_number: table.table_number, name: table.name,
+          guests: (assignsRes.data || []).filter((a) => a.table_id === table.id).flatMap((a) => oneRelation(a.guests)?.full_name ?? []),
+        })));
+        setLoadError('');
+      } catch {
+        if (active) setLoadError('Could not load table cards. Please retry.');
+      } finally {
+        if (active) setLoading(false);
+      }
     })();
-  }, [weddingId, planId]);
+    return () => { active = false; };
+  }, [weddingId, planId, attempt]);
 
   const theme = THEME_STYLES[config.theme];
   const printCards = () => window.print();
 
+  const retry = () => { setLoading(true); setAttempt((n) => n + 1); };
+
+  if (weddingLoading || (weddingId && loading)) {
+    return <AppShell><div className="h-[calc(100vh-80px)] flex items-center justify-center"><i className="ri-loader-4-line animate-spin text-xl text-foreground-400" /></div></AppShell>;
+  }
+  if (loadError) {
+    return <AppShell><div role="alert" className="h-[calc(100vh-80px)] flex flex-col items-center justify-center"><p className="text-sm text-foreground-500 mb-4">{loadError}</p><button onClick={retry} className="btn-outline text-xs py-2 cursor-pointer whitespace-nowrap">Retry</button></div></AppShell>;
+  }
   if (!plan) {
     return <AppShell><div className="h-[calc(100vh-80px)] flex flex-col items-center justify-center"><p className="text-sm text-foreground-500 mb-4">Plan not found</p><button onClick={() => navigate('/app/seating')} className="btn-outline text-xs py-2 cursor-pointer whitespace-nowrap">Back</button></div></AppShell>;
   }
