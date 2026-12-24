@@ -65,6 +65,9 @@ function demoDnsRecords(hostname: string): DnsRecord[] {
   ];
 }
 
+// Off until connecting a couple's own domain works end to end. Not sold on any plan meanwhile.
+const CUSTOM_DOMAINS_AVAILABLE: boolean = false;
+
 export default function WebsiteDomainPage() {
   const navigate = useNavigate();
   const { activeWedding } = useActiveWedding();
@@ -241,7 +244,7 @@ export default function WebsiteDomainPage() {
         <p className="text-xs font-label font-medium text-foreground-400 uppercase tracking-wider mb-1">Wedding website</p>
         <h1 className="font-heading text-2xl md:text-3xl text-foreground-900 mb-2">Domain</h1>
         <p className="text-sm text-foreground-600">
-          Manage your wedding website address. You can use a free Vowora subdomain or connect your own custom domain.
+          Choose the Vowora address guests use to find your wedding website.
         </p>
       </div>
 
@@ -330,7 +333,7 @@ export default function WebsiteDomainPage() {
       </div>
 
       {/* ── Custom Domain ── */}
-      <div className="bg-white border border-secondary-100 rounded-xl p-5 md:p-6">
+      {CUSTOM_DOMAINS_AVAILABLE && <div className="bg-white border border-secondary-100 rounded-xl p-5 md:p-6">
         <div className="flex items-center gap-2 mb-4">
           <div className="w-8 h-8 flex items-center justify-center rounded-lg bg-secondary-50 text-secondary-600">
             <i className="ri-links-line text-sm" />
@@ -559,7 +562,7 @@ export default function WebsiteDomainPage() {
             </div>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* ── Help note ── */}
       {domain.type === 'custom' && domain.status !== 'active' && !isDemoMode && (
