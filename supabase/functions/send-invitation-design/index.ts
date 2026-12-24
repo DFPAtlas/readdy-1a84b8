@@ -3,8 +3,10 @@ import { unsubscribeUrl } from "../_shared/unsubscribe.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { edgeGuestCorsHeaders, sha256Hex } from "../_shared/guestAccess.ts";
 import { secureServe } from "../_shared/httpSecurity.ts";
+import { voworaInvitationSender } from "../_shared/invitationSender.ts";
 interface SendRequest {
   invitationId: string;
+  /** Empty: send from Vowora's own address with the couple's names. */
   senderId: string;
   recipients: string[];
   subject: string;
@@ -54,7 +56,6 @@ function validateSendRequest(body: unknown): {
   const submissionId = typeof b.submissionId === "string" ? b.submissionId : "";
 
   if (!invitationId) return { valid: false, error: "Missing invitationId" };
-  if (!senderId) return { valid: false, error: "Missing senderId" };
   if (!/^[a-zA-Z0-9-]{8,80}$/.test(submissionId))
     return { valid: false, error: "Missing submissionId" };
   if (!subject) return { valid: false, error: "Subject is required" };
@@ -191,23 +192,41 @@ secureServe(async (req: Request) => {
         403,
       );
     await requireEntitlement(db, design.wedding_id, 'invitations', member.role);
-    const { data: sender } = await db
-      .from("verified_senders")
-      .select("email,display_name")
-      .eq("id", request.senderId)
-      .eq("wedding_id", design.wedding_id)
-      .eq("is_verified", true)
-      .maybeSingle();
-    if (!sender)
-      return reply(
-        { accepted: false, error: "Choose a verified sender for this wedding" },
-        400,
-      );
+    let from: string | null = null;
+    if (request.senderId) {
+      const { data: sender } = await db
+        .from("verified_senders")
+        .select("email,display_name")
+        .eq("id", request.senderId)
+        .eq("wedding_id", design.wedding_id)
+        .eq("is_verified", true)
+        .maybeSingle();
+      if (!sender)
+        return reply(
+          { accepted: false, error: "Choose a verified sender for this wedding" },
+          400,
+        );
+      from = `${(sender.display_name || "Wedding invitation").replace(/[<>\r\n]/g, "")} <${sender.email}>`;
+    } else {
+      const { data: wedding, error: weddingError } = await db
+        .from("weddings")
+        .select("partner_one_name,partner_two_name")
+        .eq("id", design.wedding_id)
+        .single();
+      if (weddingError) throw weddingError;
+      const domain = Deno.env.get("RESEND_FROM_DOMAIN");
+      if (domain)
+        from = voworaInvitationSender(
+          wedding.partner_one_name,
+          wedding.partner_two_name,
+          domain,
+        );
+    }
     const apiKey = Deno.env.get("RESEND_API_KEY");
     const site = new URL(
       Deno.env.get("PUBLIC_SITE_URL") || "https://vowora.uk",
     );
-    if (!apiKey || site.protocol !== "https:")
+    if (!apiKey || !from || site.protocol !== "https:")
       return reply(
         { accepted: false, error: "Invitation sending is not configured" },
         503,
@@ -291,7 +310,7 @@ secureServe(async (req: Request) => {
         const link = `${site.origin}/invite/${rawToken}`;
         const preferences = await unsubscribeUrl(design.wedding_id, email);
         const payload = {
-          from: `${(sender.display_name || "Wedding invitation").replace(/[<>\r\n]/g, "")} <${sender.email}>`,
+          from,
           to: [email],
           subject: request.subject,
           text: `${request.message}\n\nView your invitation and RSVP: ${link}\nEmail preferences: ${preferences}`,

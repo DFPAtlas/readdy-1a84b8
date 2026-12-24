@@ -9,6 +9,7 @@ import { formatSenderDisplay } from '../senderService';
 // ── Types ──
 
 export interface SendFormState {
+  /** Empty when sending from Vowora's own address. */
   senderId: string;
   recipients: string[];
   subject: string;
@@ -115,17 +116,17 @@ export default function SendPanel({
 
   // ── Can send check ──
 
-  const hasSenders = verifiedSenders.length > 0;
+  // With no verified address of their own, couples send from Vowora's address.
+  const senderReady = !sendersLoading && !sendersError && (verifiedSenders.length === 0 || senderId !== '');
   const canSend = useMemo(() => {
     return (
-      senderId !== '' &&
+      senderReady &&
       recipients.length > 0 &&
       subject.trim() !== '' &&
       !emailError &&
-      submissionState === 'idle' &&
-      hasSenders
+      submissionState === 'idle'
     );
-  }, [senderId, recipients, subject, emailError, submissionState, hasSenders]);
+  }, [senderReady, recipients, subject, emailError, submissionState]);
 
   const isBusy = submissionState === 'saving' || submissionState === 'submitting';
 
@@ -218,12 +219,12 @@ export default function SendPanel({
 
   // ── Schedule validation ──
 
-  const validateSchedule = useCallback((): boolean => {
+  const validateSchedule = useCallback((): string | null => {
     setScheduleError(null);
 
     if (!scheduleDate || !scheduleTime) {
       setScheduleError('Please select both date and time');
-      return false;
+      return null;
     }
 
     const localDateStr = `${scheduleDate}T${scheduleTime}:00`;
@@ -231,26 +232,26 @@ export default function SendPanel({
 
     if (isNaN(localDate.getTime())) {
       setScheduleError('Invalid date or time');
-      return false;
+      return null;
     }
 
     const now = new Date();
     const minTime = new Date(now.getTime() + 5 * 60 * 1000);
     if (localDate < minTime) {
       setScheduleError('Must be at least 5 minutes from now');
-      return false;
+      return null;
     }
 
-    const maxTime = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+    const maxTime = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     if (localDate > maxTime) {
-      setScheduleError('Cannot schedule more than 12 months ahead');
-      return false;
+      setScheduleError('Cannot schedule more than 30 days ahead');
+      return null;
     }
 
     // Convert to ISO UTC
     const isoString = localDate.toISOString();
     setScheduledForISO(isoString);
-    return true;
+    return isoString;
   }, [scheduleDate, scheduleTime]);
 
   // ── Send now ──
@@ -276,8 +277,8 @@ export default function SendPanel({
   // ── Schedule submit ──
 
   const handleScheduleSubmit = useCallback(() => {
-    if (!validateSchedule()) return;
-    if (!canSend) return;
+    const scheduledFor = validateSchedule();
+    if (!scheduledFor || !canSend) return;
 
     const formData: SendFormState = {
       senderId,
@@ -285,12 +286,12 @@ export default function SendPanel({
       subject: subject.trim(),
       message: message.trim(),
       mode: 'scheduled',
-      scheduledFor: scheduledForISO,
+      scheduledFor,
       timezone: scheduleTimezone,
     };
 
     onSend(formData);
-  }, [canSend, senderId, recipients, subject, message, scheduleTimezone, scheduledForISO, validateSchedule, onSend]);
+  }, [canSend, senderId, recipients, subject, message, scheduleTimezone, validateSchedule, onSend]);
 
   // ── Format schedule confirmation ──
 
@@ -425,12 +426,12 @@ export default function SendPanel({
               ))}
             </select>
           ) : (
-            <div className="p-3 rounded-md bg-amber-50 border border-amber-200">
-              <p className="text-[11px] text-amber-700 mb-1 font-medium">
-                No verified sender addresses
+            <div className="p-3 rounded-md bg-background-50 border border-secondary-200">
+              <p className="text-[11px] text-foreground-700 mb-1 font-medium">
+                Your names, sent by Vowora
               </p>
-              <p className="text-[10px] text-amber-600">
-                Verify an email address in your account settings to start sending invitations.
+              <p className="text-[10px] text-foreground-500">
+                Guests reply using the RSVP link. Email replies to this address aren&rsquo;t read.
               </p>
             </div>
           )}
@@ -669,7 +670,7 @@ export default function SendPanel({
           {!scheduleOpen && (
             <button
               onClick={() => setScheduleOpen(true)}
-              disabled={isBusy || !hasSenders}
+              disabled={isBusy || !senderReady}
               className="w-full btn-ghost text-xs py-2 cursor-pointer whitespace-nowrap text-foreground-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <i className="ri-calendar-line mr-1.5" />

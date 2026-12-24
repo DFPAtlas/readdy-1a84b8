@@ -66,7 +66,7 @@ export default function PricingPage() {
             name: 'Can I get a refund?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'We do not offer refunds for partial months, but you can cancel anytime and keep access until the end of your billing period.',
+              text: 'Yes. If you cancel within 14 days of your first payment for a plan, we will refund that payment in full. After that you can still cancel anytime and keep access until the end of your billing period, but we do not refund the rest of that period.',
             },
           },
         ],
@@ -301,7 +301,7 @@ export default function PricingPage() {
                 { q: 'What happens to my data if I downgrade?', a: 'Your data is always safe. If you exceed a plan limit after downgrading, existing data remains accessible but you may not be able to add more until you upgrade again.' },
                 { q: 'Is there a free trial?', a: 'Essential, Complete and Luxury plans come with a 14-day free trial, and you don\'t need a card to start. If you haven\'t added a card by day 14, your wedding moves to the Free plan and you won\'t be charged.' },
                 { q: 'How does billing work?', a: 'All payments are processed securely through Stripe. You\'ll be billed monthly and can view your invoices anytime from your billing dashboard.' },
-                { q: 'Can I get a refund?', a: 'We don\'t offer refunds for partial months, but you can cancel anytime and keep access until the end of your billing period.' },
+                { q: 'Can I get a refund?', a: 'Yes. If you cancel within 14 days of your first payment for a plan, we\'ll refund that payment in full. After that you can still cancel anytime and keep access until the end of your billing period, but we don\'t refund the rest of that period.' },
               ].map((faq, i) => (
                 <details key={i} className="group bg-background-50 border border-secondary-200/70 rounded-xl">
                   <summary className="px-5 py-4 text-sm font-label font-medium text-foreground-900 cursor-pointer flex items-center justify-between list-none">

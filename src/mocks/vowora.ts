@@ -165,7 +165,6 @@ export const pricingPlans = [
       'Advanced communications',
       'Wedding-day tools',
       'Unlimited collaborators',
-      'Custom domain',
     ],
     highlighted: false,
   },

@@ -112,7 +112,6 @@ export const PLANS: Record<BillingPlanKey, PlanConfig> = {
       'Advanced communications',
       'Wedding-day tools',
       'Unlimited collaborators',
-      'Custom domain',
       'Dedicated support',
     ],
     limits: LUXURY_LIMITS,
@@ -186,7 +185,6 @@ export function getComparisonFeatures(): { feature: string; values: Record<Billi
     { feature: 'Priority support', values: { free: '—', essential: '—', complete: '✓', luxury: '✓' } },
     { feature: 'Dedicated support', values: { free: '—', essential: '—', complete: '—', luxury: '✓' } },
     { feature: 'Advanced communications', values: { free: '—', essential: '—', complete: '—', luxury: '✓' } },
-    { feature: 'Custom domain', values: { free: '—', essential: '—', complete: '—', luxury: '✓' } },
     { feature: 'Vowora branding', values: { free: 'On', essential: 'Off', complete: 'Off', luxury: 'Off' } },
   ];
 }
