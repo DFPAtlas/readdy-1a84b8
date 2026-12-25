@@ -138,7 +138,8 @@ export const DELIVERY_STATUS_BADGE: Record<string, string> = {
 };
 
 export const DELIVERY_STATUS_LABELS: Record<string, string> = {
-  pending: 'Pending',
+  // Handed to the email service, which has not reported delivery back.
+  pending: 'Delivery not confirmed',
   queued: 'Queued',
   sending: 'Sending',
   delivered: 'Delivered',

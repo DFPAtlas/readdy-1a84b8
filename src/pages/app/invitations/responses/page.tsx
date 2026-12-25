@@ -32,8 +32,9 @@ function ResponseOverview({ rows: guests, subtitle, badge, loading, error }: Res
   const attending = guests.filter((g) => g.rsvp_status === 'accepted');
   const awaiting = guests.filter((g) => g.rsvp_status === 'pending' || g.rsvp_status === '');
   const declined = guests.filter((g) => g.rsvp_status === 'declined');
-  const responded = guests.filter((g) => g.submitted_at);
-  const responseRate = guests.length > 0 ? Math.round((responded.length / guests.length) * 100) : 0;
+  // Includes answers the couple recorded themselves, matching the dashboard. Portal replies are counted separately.
+  const responseRate = guests.length > 0 ? Math.round(((attending.length + declined.length) / guests.length) * 100) : 0;
+  const portalReplies = guests.filter((g) => g.submitted_at).length;
 
   const dietaryGuests = guests.filter((g) => g.dietary_requirements);
   const allergyGuests = guests.filter((g) => g.allergy_notes);
@@ -110,7 +111,7 @@ function ResponseOverview({ rows: guests, subtitle, badge, loading, error }: Res
           <div className="card-default"><p className="text-lg font-heading font-semibold text-emerald-600">{attending.length}</p><p className="text-xs text-foreground-500 mt-0.5">Attending</p></div>
           <div className="card-default"><p className="text-lg font-heading font-semibold text-amber-600">{awaiting.length}</p><p className="text-xs text-foreground-500 mt-0.5">Awaiting</p></div>
           <div className="card-default"><p className="text-lg font-heading font-semibold text-rose-600">{declined.length}</p><p className="text-xs text-foreground-500 mt-0.5">Declined</p></div>
-          <div className="card-default"><p className="text-lg font-heading font-semibold text-foreground-900">{responseRate}%</p><p className="text-xs text-foreground-500 mt-0.5">Response rate</p></div>
+          <div className="card-default"><p className="text-lg font-heading font-semibold text-foreground-900">{responseRate}%</p><p className="text-xs text-foreground-500 mt-0.5">Response rate</p><p className="text-[10px] text-foreground-400 mt-0.5">{portalReplies} replied online</p></div>
           <div className="card-default"><p className="text-lg font-heading font-semibold text-foreground-900">{dietaryGuests.length}</p><p className="text-xs text-foreground-500 mt-0.5">Dietary</p></div>
           <div className="card-default"><p className="text-lg font-heading font-semibold text-rose-600">{allergyGuests.length}</p><p className="text-xs text-foreground-500 mt-0.5">Allergies</p></div>
           <div className="card-default"><p className="text-lg font-heading font-semibold text-foreground-900">{plusOneGuests.length}</p><p className="text-xs text-foreground-500 mt-0.5">Plus-ones</p></div>
@@ -164,7 +165,7 @@ function ResponseOverview({ rows: guests, subtitle, badge, loading, error }: Res
               </div>
             ))}
             {guests.filter((g) => g.submitted_at).length === 0 && (
-              <p className="text-sm text-foreground-400 text-center py-4">No RSVP responses yet.</p>
+              <p className="text-sm text-foreground-400 text-center py-4">No online RSVPs yet.</p>
             )}
           </div>
         </div>

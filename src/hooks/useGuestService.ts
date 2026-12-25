@@ -19,6 +19,8 @@ export interface GuestListResult {
 }
 
 export interface GuestStats {
+  /** The totals could not be loaded, so the zeros mean nothing. */
+  unavailable?: boolean;
   total: number;
   attending: number;
   awaiting: number;
@@ -484,11 +486,13 @@ export function useGuestService() {
   const getStats = useCallback(async (): Promise<GuestStats> => {
     if (!weddingId) return { total: 0, attending: 0, awaiting: 0, declined: 0, households: 0, dayGuests: 0, eveningOnly: 0, children: 0, plusOnes: 0, missingContact: 0, notReady: 0, dietaryCount: 0, allergyCount: 0, accessibilityCount: 0 };
     try {
-      const { data: guests } = await supabase
+      const { data: guests, error: statsErr } = await supabase
         .from('guests')
         .select('id, guest_type, ceremony_invited, reception_invited, evening_invited, plus_one_status, invite_preparation_status, email, mobile_phone, household_id, status, rsvp_status, dietary_requirements, allergy_notes, accessibility_notes, accessibility_needs')
         .eq('wedding_id', weddingId)
         .eq('status', 'active');
+
+      if (statsErr) throw statsErr;
 
       const all = (guests || []) as Guest[];
       const householdSet = new Set(all.filter((g) => g.household_id).map((g) => g.household_id));
@@ -510,7 +514,7 @@ export function useGuestService() {
         accessibilityCount: all.filter((g) => g.accessibility_notes || g.accessibility_needs).length,
       };
     } catch {
-      return { total: 0, attending: 0, awaiting: 0, declined: 0, households: 0, dayGuests: 0, eveningOnly: 0, children: 0, plusOnes: 0, missingContact: 0, notReady: 0, dietaryCount: 0, allergyCount: 0, accessibilityCount: 0 };
+      return { unavailable: true, total: 0, attending: 0, awaiting: 0, declined: 0, households: 0, dayGuests: 0, eveningOnly: 0, children: 0, plusOnes: 0, missingContact: 0, notReady: 0, dietaryCount: 0, allergyCount: 0, accessibilityCount: 0 };
     }
   }, [weddingId]);
 

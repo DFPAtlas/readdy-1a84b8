@@ -8,6 +8,7 @@ import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { useGuestService } from '@/hooks/useGuestService';
+import type { GuestStats } from '@/hooks/useGuestService';
 import type { DemoGuest } from '@/demo/demoTypes';
 
 const PAGE_SIZE = 20;
@@ -684,7 +685,7 @@ function NormalGuestsListPage() {
   const [tags, setTags] = useState<GuestTag[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [stats, setStats] = useState({ total: 0, households: 0, day: 0, evening: 0, children: 0, plusOnes: 0, missingContact: 0, notReady: 0, dietary: 0, allergy: 0, access: 0 });
+  const [stats, setStats] = useState<GuestStats | null>(null);
   const [filters, setFilters] = useState({
     search: searchParams.get('search') || '',
     household_id: searchParams.get('household_id') || '',
@@ -730,10 +731,6 @@ function NormalGuestsListPage() {
         getStats(),
       ]);
 
-      setGuests(guestResult.guests);
-      setTotalCount(guestResult.totalCount);
-      setHouseholds(hhs);
-
       // Enrich tags with usage count and build guest-tag map
       const tagIds = new Set(tgs.map((t) => t.id));
       const tagCounts: Record<string, number> = {};
@@ -750,19 +747,10 @@ function NormalGuestsListPage() {
       setGuestTagMap(gtm);
       setTags(tgs.map((t) => ({ ...t, usage_count: tagCounts[t.id] || 0 })));
 
-      setStats({
-        total: gs.total,
-        households: gs.households,
-        day: gs.dayGuests,
-        evening: gs.eveningOnly,
-        children: gs.children,
-        plusOnes: gs.plusOnes,
-        missingContact: gs.missingContact,
-        notReady: gs.notReady,
-        dietary: gs.dietaryCount,
-        allergy: gs.allergyCount,
-        access: gs.accessibilityCount,
-      });
+      setGuests(guestResult.guests);
+      setTotalCount(guestResult.totalCount);
+      setHouseholds(hhs);
+      setStats(gs.unavailable ? null : gs);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load guests');
     } finally {
@@ -912,20 +900,20 @@ function NormalGuestsListPage() {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 mb-6">
           {[
-            { icon: 'ri-group-line', label: 'Total people', value: stats.total, colour: 'bg-secondary-50 text-secondary-600' },
-            { icon: 'ri-home-4-line', label: 'Households', value: stats.households, colour: 'bg-accent-50 text-accent-600' },
-            { icon: 'ri-sun-line', label: 'Day guests', value: stats.day, colour: 'bg-primary-50 text-primary-600' },
-            { icon: 'ri-moon-line', label: 'Evening only', value: stats.evening, colour: 'bg-secondary-50 text-secondary-600' },
-            { icon: 'ri-user-heart-line', label: 'Children', value: stats.children, colour: 'bg-accent-50 text-accent-600' },
-            { icon: 'ri-sticky-note-line', label: 'Dietary/allergy', value: stats.dietary, colour: stats.dietary > 0 ? 'bg-amber-50 text-amber-600' : 'bg-secondary-50 text-secondary-600' },
-            { icon: 'ri-wheelchair-line', label: 'Accessibility', value: stats.access, colour: stats.access > 0 ? 'bg-primary-50 text-primary-600' : 'bg-secondary-50 text-secondary-600' },
-            { icon: 'ri-mail-close-line', label: 'Missing contact', value: stats.missingContact, colour: stats.missingContact > 0 ? 'bg-red-50 text-red-500' : 'bg-secondary-50 text-secondary-600' },
+            { icon: 'ri-group-line', label: 'Total people', value: stats?.total, colour: 'bg-secondary-50 text-secondary-600' },
+            { icon: 'ri-home-4-line', label: 'Households', value: stats?.households, colour: 'bg-accent-50 text-accent-600' },
+            { icon: 'ri-sun-line', label: 'Day guests', value: stats?.dayGuests, colour: 'bg-primary-50 text-primary-600' },
+            { icon: 'ri-moon-line', label: 'Evening only', value: stats?.eveningOnly, colour: 'bg-secondary-50 text-secondary-600' },
+            { icon: 'ri-user-heart-line', label: 'Children', value: stats?.children, colour: 'bg-accent-50 text-accent-600' },
+            { icon: 'ri-sticky-note-line', label: 'Dietary/allergy', value: stats?.dietaryCount, colour: stats?.dietaryCount ? 'bg-amber-50 text-amber-600' : 'bg-secondary-50 text-secondary-600' },
+            { icon: 'ri-wheelchair-line', label: 'Accessibility', value: stats?.accessibilityCount, colour: stats?.accessibilityCount ? 'bg-primary-50 text-primary-600' : 'bg-secondary-50 text-secondary-600' },
+            { icon: 'ri-mail-close-line', label: 'Missing contact', value: stats?.missingContact, colour: stats?.missingContact ? 'bg-red-50 text-red-500' : 'bg-secondary-50 text-secondary-600' },
           ].map((card) => (
             <div key={card.label} className="card-default text-center p-4">
               <div className={`w-8 h-8 mx-auto flex items-center justify-center rounded-lg ${card.colour} mb-2`}>
                 <i className={`${card.icon} text-sm`} />
               </div>
-              <p className="text-xl font-heading font-semibold text-foreground-900">{card.value}</p>
+              <p className="text-xl font-heading font-semibold text-foreground-900">{card.value ?? '—'}</p>
               <p className="text-xs text-foreground-500 font-label whitespace-nowrap">{card.label}</p>
             </div>
           ))}

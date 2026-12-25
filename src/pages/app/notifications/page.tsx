@@ -19,7 +19,7 @@ function timeAgo(dateStr: string): string {
 }
 
 function NotificationCentre() {
-  const { notifications, unreadCount, markRead, markUnread, markAllRead, filteredNotifications, resetNotifications, loading } = useNotifications();
+  const { notifications, unreadCount, markRead, markUnread, markAllRead, filteredNotifications, resetNotifications, loading, error } = useNotifications();
   const demoData = useDemoDataSafe();
 
   const [filters, setFilters] = useState<NotificationFilters>({
@@ -49,6 +49,8 @@ function NotificationCentre() {
               <p className="text-sm text-foreground-500 mt-1">
                 {unreadCount > 0
                   ? `${unreadCount} unread notification${unreadCount !== 1 ? 's' : ''}`
+                  : loading ? 'Checking for updates…'
+                  : error ? 'Notifications unavailable'
                   : 'All caught up!'}
               </p>
             </div>
@@ -162,6 +164,8 @@ function NotificationCentre() {
         {/* Notification list */}
         {loading && notifications.length === 0 ? (
           <div className="text-center py-20 text-sm text-foreground-500">Loading notifications…</div>
+        ) : error && notifications.length === 0 ? (
+          <div role="alert" className="text-center py-20 text-sm text-red-600">{error}</div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-20">
             <div className="w-16 h-16 mx-auto flex items-center justify-center rounded-full bg-background-100 text-foreground-300 mb-4">

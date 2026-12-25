@@ -143,7 +143,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [accountUserId]);
   const { activeWedding, weddings } = useActiveWedding();
   const limitedNavigation = activeWedding?.role === 'viewer' || (!activeWedding && weddings.length > 0);
-  const { unreadCount, notifications, markRead, markAllRead } = useNotifications();
+  const { unreadCount, notifications, markRead, markAllRead, loading: notifLoading, error: notifError } = useNotifications();
   const appBreadcrumbs = useAppBreadcrumbs();
   const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -381,7 +381,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                       <div className="w-10 h-10 mx-auto flex items-center justify-center rounded-full bg-background-100 text-foreground-300 mb-3">
                         <i className="ri-notification-off-line text-lg" />
                       </div>
-                      <p className="text-sm text-foreground-500">No notifications yet</p>
+                      <p className="text-sm text-foreground-500">{notifLoading ? 'Loading notifications…' : notifError || 'No notifications yet'}</p>
                     </div>
                   ) : (
                     notifications.slice(0, 8).map((n: AppNotification) => (

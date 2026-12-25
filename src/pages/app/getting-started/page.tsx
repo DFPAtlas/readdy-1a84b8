@@ -233,10 +233,11 @@ function NormalGettingStarted() {
   if (loading) {
     return (
       <AppShell>
-        <div className="max-w-4xl mx-auto py-12">
+        <div role="status" className="max-w-4xl mx-auto py-12">
+          <p className="text-sm text-foreground-500 mb-6">Checking your setup…</p>
           <div className="animate-pulse space-y-6">
             <div className="h-8 w-64 rounded bg-secondary-200" />
-            <div className="h-4 w-96 rounded bg-secondary-100" />
+            <div className="h-4 w-96 max-w-full rounded bg-secondary-100" />
           </div>
         </div>
       </AppShell>
