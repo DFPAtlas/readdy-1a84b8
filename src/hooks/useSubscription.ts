@@ -7,6 +7,14 @@ import { useAuth } from '@/context/AuthProvider';
 import type { BillingPlanKey, SubscriptionRecord, BillingInvoice } from '@/types/billing';
 import { getPlanConfig, formatPrice } from '@/lib/plans';
 
+/**
+ * Whether to offer a free trial. create-subscription-checkout makes the final decision, because it can also
+ * see plans this person has held on other weddings.
+ */
+export function trialAvailable(subscription: Pick<SubscriptionRecord, 'stripeSubscriptionId' | 'trialEnd'> | null): boolean {
+  return !subscription?.stripeSubscriptionId && !subscription?.trialEnd;
+}
+
 export function useSubscription(weddingId: string | null) {
   const { user, isDemoSession } = useAuth();
   const demo = useDemoDataSafe();

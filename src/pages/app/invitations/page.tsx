@@ -4,6 +4,7 @@ import AppShell from '@/components/feature/AppShell';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { isDemoMode } from '@/demo/demoConfig';
 import type { DemoInvitation, DemoGuest } from '@/demo/demoTypes';
+import { oneRelation } from '@/lib/relations';
 import { supabase } from '@/lib/supabase';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { useInvitationSend } from '@/hooks/useInvitationSend';
@@ -11,6 +12,12 @@ import type { Invitation, InvitationTemplate } from '@/types/invitation';
 import { INVITATION_STATUS_OPTIONS, INVITATION_SORT_OPTIONS, DELIVERY_METHOD_OPTIONS, DELIVERY_STATUS_BADGE, DELIVERY_STATUS_LABELS } from '@/types/invitation';
 
 const PAGE_SIZE = 15;
+
+/** Unsent invitations that can't be emailed: invitation-send needs one recipient with an email address. */
+function countMissingEmail(rows: Array<{ delivery_method: string | null; recipients: Array<{ guest: { email: string | null } | Array<{ email: string | null }> | null }> | null }>) {
+  return rows.filter((row) => row.delivery_method !== 'post'
+    && !(row.recipients || []).some((r) => oneRelation(r.guest)?.email?.includes('@'))).length;
+}
 
 function NormalInvitationsPage() {
   const navigate = useNavigate();
@@ -26,7 +33,7 @@ function NormalInvitationsPage() {
   const [templates, setTemplates] = useState<InvitationTemplate[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [showBulkConfirm, setShowBulkConfirm] = useState(false);
-  const [stats, setStats] = useState<Record<'draft' | 'ready' | 'sent' | 'failed' | 'delivered' | 'missingContact', number | null>>({ draft: null, ready: null, sent: null, failed: null, delivered: null, missingContact: 0 });
+  const [stats, setStats] = useState<Record<'draft' | 'ready' | 'sent' | 'failed' | 'delivered' | 'missingContact', number | null>>({ draft: null, ready: null, sent: null, failed: null, delivered: null, missingContact: null });
   const filters = {
     search: searchParams.get('search') || '',
     status: searchParams.get('status') || '',
@@ -58,18 +65,19 @@ function NormalInvitationsPage() {
       query = query.range(from, from + PAGE_SIZE - 1);
       const { data, count, error: dbErr } = await query;
       if (dbErr) throw dbErr;
-      const [draftC, readyC, sentC, failedC, deliveredC] = await Promise.all([
+      const [draftC, readyC, sentC, failedC, deliveredC, unsent] = await Promise.all([
         supabase.from('invitations').select('id', { count: 'exact', head: true }).eq('wedding_id', weddingId).eq('status', 'draft'),
         supabase.from('invitations').select('id', { count: 'exact', head: true }).eq('wedding_id', weddingId).eq('status', 'ready'),
         supabase.from('invitations').select('id', { count: 'exact', head: true }).eq('wedding_id', weddingId).eq('status', 'sent'),
         supabase.from('invitations').select('id', { count: 'exact', head: true }).eq('wedding_id', weddingId).eq('delivery_status', 'failed'),
         supabase.from('invitations').select('id', { count: 'exact', head: true }).eq('wedding_id', weddingId).eq('delivery_status', 'delivered'),
+        supabase.from('invitations').select('delivery_method, recipients:invitation_recipients(guest:guests(email))').eq('wedding_id', weddingId).in('status', ['draft', 'ready']),
       ]);
       // Rows and totals appear together. A count that failed shows as a dash, not zero.
       const total = (res: { count: number | null; error: unknown }) => (res.error ? null : res.count);
       setInvitations((data || []) as Invitation[]);
       setTotalCount(count || 0);
-      setStats({ draft: total(draftC), ready: total(readyC), sent: total(sentC), failed: total(failedC), delivered: total(deliveredC), missingContact: 0 });
+      setStats({ draft: total(draftC), ready: total(readyC), sent: total(sentC), failed: total(failedC), delivered: total(deliveredC), missingContact: unsent.error ? null : countMissingEmail(unsent.data || []) });
     } catch (err: unknown) { setError(err instanceof Error ? err.message : 'Failed to load invitations'); } finally { setLoading(false); }
   }, [weddingId, filters.search, filters.status, filters.delivery_method, filters.template_id, filters.type, filters.active_archived, filters.sort, filters.page]);
   useEffect(() => { fetchData(); }, [fetchData]);
@@ -205,7 +213,7 @@ function NormalInvitationsPage() {
           <div className="card-default"><p className="text-lg font-heading font-semibold text-primary-600">{stats.sent ?? '—'}</p><p className="text-xs text-foreground-500 mt-0.5">Sent</p></div>
           <div className="card-default"><p className="text-lg font-heading font-semibold text-emerald-600">{stats.delivered ?? '—'}</p><p className="text-xs text-foreground-500 mt-0.5">Delivered</p></div>
           <div className="card-default"><p className="text-lg font-heading font-semibold text-red-500">{stats.failed ?? '—'}</p><p className="text-xs text-foreground-500 mt-0.5">Failed</p></div>
-          <div className="card-default"><p className="text-lg font-heading font-semibold text-foreground-900">{stats.missingContact}</p><p className="text-xs text-foreground-500 mt-0.5">Missing contact</p></div>
+          <div className="card-default"><p className="text-lg font-heading font-semibold text-foreground-900">{stats.missingContact ?? '—'}</p><p className="text-xs text-foreground-500 mt-0.5">Missing email</p></div>
         </div>
         <div className="hidden md:block">{invitations.length === 0 ? (
           <div className="card-default text-center py-16"><div className="w-14 h-14 mx-auto flex items-center justify-center rounded-full bg-secondary-100 text-secondary-400 mb-4"><i className="ri-mail-send-line text-2xl" /></div><h3 className="font-label text-sm font-semibold text-foreground-900 mb-2">No invitations yet</h3><p className="text-sm text-foreground-500 mb-6">Create your first invitation to get started.</p><button onClick={() => navigate('/app/invitations/new')} className="btn-outline text-sm cursor-pointer">Create your first invitation</button></div>

@@ -85,6 +85,18 @@ it('invitation cards wait for their totals, and a failed total is not shown as z
   expect(screen.getAllByText(/Delivery not confirmed/).length).toBeGreaterThan(0);
 });
 
+it('counts unsent invitations nobody can be emailed about', async () => {
+  const to = (...emails: Array<string | null>) => emails.map((email) => ({ guest: { email } }));
+  env.tables.invitations = [
+    { id: '1', status: 'draft', delivery_method: 'email', recipients: to(null) },
+    { id: '2', status: 'ready', delivery_method: 'both', recipients: [] },
+    { id: '3', status: 'ready', delivery_method: 'email', recipients: to(null, 'qa@example.com') },
+    { id: '4', status: 'draft', delivery_method: 'post', recipients: to(null) },
+  ];
+  render(<InvitationsPage />);
+  await waitFor(() => expect(card('Missing email')).toBe('2Missing email'));
+});
+
 it('guest cards wait for their totals', async () => {
   let release = () => {};
   env.held.guest_tag_assignments = new Promise<void>((resolve) => { release = resolve; });

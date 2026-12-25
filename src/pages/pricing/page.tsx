@@ -5,7 +5,7 @@ import Footer from '@/components/feature/Footer';
 import { isDemoMode } from '@/demo/demoConfig';
 import { useAuth } from '@/context/AuthProvider';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
-import { useSubscription } from '@/hooks/useSubscription';
+import { trialAvailable, useSubscription } from '@/hooks/useSubscription';
 import { buildPricingStructuredData } from '@/lib/siteStructuredData';
 import { getActivePlans, formatPrice, getComparisonFeatures, isUpgrade, isDowngrade } from '@/lib/plans';
 import type { BillingPlanKey } from '@/types/billing';
@@ -50,7 +50,7 @@ export default function PricingPage() {
             name: 'Is there a free trial?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Essential, Complete and Luxury plans come with a 14-day free trial, and you don\'t need a card to start. If you haven\'t added a card by day 14, your wedding moves to the Free plan and you won\'t be charged.',
+              text: 'Yes, on your first paid plan. Essential, Complete and Luxury come with a 14-day free trial, and you don\'t need a card to start. If you haven\'t added a card by day 14, your wedding moves to the Free plan and you won\'t be charged. If you\'ve had a trial or paid plan before, you\'ll need a card and you\'ll be charged when you subscribe.',
             },
           },
           {
@@ -219,8 +219,8 @@ export default function PricingPage() {
                         <span className="text-sm text-foreground-500 font-label">/mo</span>
                       )}
                     </div>
-                    {plan.trialDays > 0 && !isCurrentPlan && (
-                      <p className="text-xs text-accent-700 font-label mt-0.5">{plan.trialDays}-day free trial</p>
+                    {plan.trialDays > 0 && !isCurrentPlan && trialAvailable(subscription) && (
+                      <p className="text-xs text-accent-700 font-label mt-0.5">{plan.trialDays}-day free trial on your first paid plan</p>
                     )}
 
                     <ul className="mt-5 space-y-3 flex-1">
@@ -299,7 +299,7 @@ export default function PricingPage() {
               {[
                 { q: 'Can I switch plans later?', a: 'Yes, you can upgrade or downgrade at any time. When upgrading, you get immediate access to new features. When downgrading, changes take effect at the end of your billing period.' },
                 { q: 'What happens to my data if I downgrade?', a: 'Your data is always safe. If you exceed a plan limit after downgrading, existing data remains accessible but you may not be able to add more until you upgrade again.' },
-                { q: 'Is there a free trial?', a: 'Essential, Complete and Luxury plans come with a 14-day free trial, and you don\'t need a card to start. If you haven\'t added a card by day 14, your wedding moves to the Free plan and you won\'t be charged.' },
+                { q: 'Is there a free trial?', a: 'Yes, on your first paid plan. Essential, Complete and Luxury come with a 14-day free trial, and you don\'t need a card to start. If you haven\'t added a card by day 14, your wedding moves to the Free plan and you won\'t be charged. If you\'ve had a trial or paid plan before, you\'ll need a card and you\'ll be charged when you subscribe.' },
                 { q: 'How does billing work?', a: 'All payments are processed securely through Stripe. You\'ll be billed monthly and can view your invoices anytime from your billing dashboard.' },
                 { q: 'Can I get a refund?', a: 'Yes. If you cancel within 14 days of your first payment for a plan, we\'ll refund that payment in full. After that you can still cancel anytime and keep access until the end of your billing period, but we don\'t refund the rest of that period.' },
               ].map((faq, i) => (
