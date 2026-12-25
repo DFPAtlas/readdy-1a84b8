@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
-import { formatMajor, toMinor, sumMinor, pctMinor, type CurrencyCode } from '@/lib/budgetMoney';
+import { formatMajor, formatMinor, sumMinor, sumMinorValues, type CurrencyCode } from '@/lib/budgetMoney';
 import type { BudgetExpense, BudgetPayment } from '@/types/budget';
 import type { DemoSupplier } from '@/demo/demoTypes';
 
@@ -75,8 +75,8 @@ function NormalBudgetSuppliersPage() {
   };
   const supOutstanding = (supId: string) => supCommitted(supId) - supPaid(supId);
 
-  const totalCommitted = sumMinor(suppliers.map((s) => supCommitted(s.id)).filter((v) => v > 0));
-  const totalPaid = sumMinor(suppliers.map((s) => supPaid(s.id)).filter((v) => v > 0));
+  const totalCommitted = sumMinorValues(suppliers.map((s) => supCommitted(s.id)).filter((v) => v > 0));
+  const totalPaid = sumMinorValues(suppliers.map((s) => supPaid(s.id)).filter((v) => v > 0));
 
   const filtered = useMemo(() => {
     if (!search.trim()) return suppliers;
@@ -121,8 +121,8 @@ function NormalBudgetSuppliersPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <div className="card-default"><p className="text-xs text-foreground-500 font-label">Suppliers</p><p className="text-xl font-heading font-semibold text-foreground-900">{suppliers.length}</p></div>
-          <div className="card-default"><p className="text-xs text-foreground-500 font-label">Total committed</p><p className="text-xl font-heading font-semibold text-accent-600">{formatMajor(totalCommitted, currency)}</p></div>
-          <div className="card-default"><p className="text-xs text-foreground-500 font-label">Total paid</p><p className="text-xl font-heading font-semibold text-emerald-600">{formatMajor(totalPaid, currency)}</p></div>
+          <div className="card-default"><p className="text-xs text-foreground-500 font-label">Total committed</p><p className="text-xl font-heading font-semibold text-accent-600">{formatMinor(totalCommitted, currency)}</p></div>
+          <div className="card-default"><p className="text-xs text-foreground-500 font-label">Total paid</p><p className="text-xl font-heading font-semibold text-emerald-600">{formatMinor(totalPaid, currency)}</p></div>
         </div>
 
         {filtered.length === 0 ? (
@@ -158,9 +158,9 @@ function NormalBudgetSuppliersPage() {
                   </div>
                   {exps.length > 0 ? (
                     <div className="grid grid-cols-3 gap-2 mb-3">
-                      <div className="text-center"><p className="text-xs text-foreground-400">Committed</p><p className="text-sm font-label font-semibold text-foreground-800">{formatMajor(committed, currency)}</p></div>
-                      <div className="text-center"><p className="text-xs text-foreground-400">Paid</p><p className="text-sm font-label font-semibold text-emerald-600">{formatMajor(paid, currency)}</p></div>
-                      <div className="text-center"><p className="text-xs text-foreground-400">Balance</p><p className={`text-sm font-label font-semibold ${outstanding > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>{formatMajor(outstanding, currency)}</p></div>
+                      <div className="text-center"><p className="text-xs text-foreground-400">Committed</p><p className="text-sm font-label font-semibold text-foreground-800">{formatMinor(committed, currency)}</p></div>
+                      <div className="text-center"><p className="text-xs text-foreground-400">Paid</p><p className="text-sm font-label font-semibold text-emerald-600">{formatMinor(paid, currency)}</p></div>
+                      <div className="text-center"><p className="text-xs text-foreground-400">Balance</p><p className={`text-sm font-label font-semibold ${outstanding > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>{formatMinor(outstanding, currency)}</p></div>
                     </div>
                   ) : (
                     <p className="text-xs text-foreground-400 mb-3">No expenses linked yet</p>
@@ -206,15 +206,15 @@ function NormalBudgetSuppliersPage() {
                   <div className="grid grid-cols-3 gap-3">
                     <div className="p-3 rounded-lg bg-background-50 text-center">
                       <p className="text-xs text-foreground-400">Committed</p>
-                      <p className="text-sm font-label font-semibold text-foreground-800">{formatMajor(supCommitted(selectedSup.id), currency)}</p>
+                      <p className="text-sm font-label font-semibold text-foreground-800">{formatMinor(supCommitted(selectedSup.id), currency)}</p>
                     </div>
                     <div className="p-3 rounded-lg bg-background-50 text-center">
                       <p className="text-xs text-foreground-400">Paid</p>
-                      <p className="text-sm font-label font-semibold text-emerald-600">{formatMajor(supPaid(selectedSup.id), currency)}</p>
+                      <p className="text-sm font-label font-semibold text-emerald-600">{formatMinor(supPaid(selectedSup.id), currency)}</p>
                     </div>
                     <div className="p-3 rounded-lg bg-background-50 text-center">
                       <p className="text-xs text-foreground-400">Balance</p>
-                      <p className="text-sm font-label font-semibold text-amber-600">{formatMajor(supOutstanding(selectedSup.id), currency)}</p>
+                      <p className="text-sm font-label font-semibold text-amber-600">{formatMinor(supOutstanding(selectedSup.id), currency)}</p>
                     </div>
                   </div>
 

@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { isDemoMode } from '@/demo/demoConfig';
-import { formatMajor, toMinor, sumMinor, type CurrencyCode } from '@/lib/budgetMoney';
+import { formatMajor, formatMinor, sumMinor, type CurrencyCode } from '@/lib/budgetMoney';
 import type { BudgetPayment, BudgetExpense } from '@/types/budget';
 import type { DemoPayment } from '@/demo/demoTypes';
 
@@ -155,9 +155,9 @@ function NormalBudgetPaymentsPage() {
         {error && <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700 mb-6">{error}</div>}
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-6">
-          <div className="card-default"><p className="text-xs text-foreground-500 font-label">Total paid</p><p className="text-xl font-heading font-semibold text-emerald-600">{formatMajor(totalPaid, currency)}</p></div>
-          <div className="card-default"><p className="text-xs text-foreground-500 font-label">Upcoming</p><p className="text-xl font-heading font-semibold text-amber-600">{formatMajor(totalUpcoming, currency)}</p></div>
-          <div className="card-default"><p className="text-xs text-foreground-500 font-label">Overdue</p><p className={`text-xl font-heading font-semibold ${totalOverdue > 0 ? 'text-red-600' : 'text-foreground-500'}`}>{formatMajor(totalOverdue, currency)}</p></div>
+          <div className="card-default"><p className="text-xs text-foreground-500 font-label">Total paid</p><p className="text-xl font-heading font-semibold text-emerald-600">{formatMinor(totalPaid, currency)}</p></div>
+          <div className="card-default"><p className="text-xs text-foreground-500 font-label">Upcoming</p><p className="text-xl font-heading font-semibold text-amber-600">{formatMinor(totalUpcoming, currency)}</p></div>
+          <div className="card-default"><p className="text-xs text-foreground-500 font-label">Overdue</p><p className={`text-xl font-heading font-semibold ${totalOverdue > 0 ? 'text-red-600' : 'text-foreground-500'}`}>{formatMinor(totalOverdue, currency)}</p></div>
           <div className="card-default"><p className="text-xs text-foreground-500 font-label">Total payments</p><p className="text-xl font-heading font-semibold text-foreground-900">{payments.length}</p></div>
         </div>
 
