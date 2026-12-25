@@ -1,14 +1,16 @@
 import { useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useGuestPortal } from '@/hooks/useGuestPortal';
+import { guestVenues } from '@/lib/guestMap';
 
+// General tips only. Anything specific to this wedding must come from the couple's own details.
 const TRANSPORT_OPTIONS = [
-  { icon: 'ri-car-line', title: 'By Car', detail: 'Major motorways provide easy access to all venues. On-site and nearby parking is available at each location.' },
-  { icon: 'ri-train-line', title: 'By Train', detail: 'Direct services from major cities run to the nearest station. Local taxis are available for the short journey to the venues.' },
-  { icon: 'ri-flight-takeoff-line', title: 'By Air', detail: 'The nearest airports are within reasonable distance. We recommend booking flights early for the best fares and arranging ground transport in advance.' },
-  { icon: 'ri-bus-line', title: 'Coach & Shuttle', detail: 'Coach services connect from major cities. Shuttle information will be confirmed closer to the wedding date — check back for updates.' },
-  { icon: 'ri-taxi-line', title: 'Taxi & Ride Share', detail: 'Local taxi firms and ride-share services operate throughout the area. Pre-booking is strongly recommended for wedding-day journeys.' },
-  { icon: 'ri-walk-line', title: 'Walking', detail: 'The main venues are within walking distance of each other and the town centre. Comfortable footwear is recommended for exploring the local area.' },
+  { icon: 'ri-car-line', title: 'By Car', detail: 'Use the venue directions below to plan your route, and check the parking section before you set off.' },
+  { icon: 'ri-train-line', title: 'By Train', detail: 'Check a journey planner for the station closest to the venue, and for the last train home.' },
+  { icon: 'ri-flight-takeoff-line', title: 'By Air', detail: 'If you are flying in, compare airports by onward travel time to the venue before you book.' },
+  { icon: 'ri-bus-line', title: 'Coach & Shuttle', detail: 'Check coach operators for routes to the area. Any shuttles the couple arrange will be listed below.' },
+  { icon: 'ri-taxi-line', title: 'Taxi & Ride Share', detail: 'Check which taxi firms cover the area, and book ahead for wedding-day journeys.' },
+  { icon: 'ri-walk-line', title: 'Walking', detail: 'Check the distance from where you are staying, especially if you will be walking back after dark.' },
 ];
 
 export default function GuestGettingTherePage() {
@@ -18,7 +20,7 @@ export default function GuestGettingTherePage() {
 
   const wedding = data?.wedding;
   const settings = data?.portal_settings;
-  const venues = data?.weddingVenues || [];
+  const venues = useMemo(() => guestVenues(data), [data]);
   const shuttles = data?.shuttles || [];
   const travelUpdates = useMemo(() => data?.travelUpdates || [], [data?.travelUpdates]);
 
@@ -108,6 +110,12 @@ export default function GuestGettingTherePage() {
           <i className="ri-compass-line text-foreground-400" />
           Transport Options
         </h2>
+        {venues.length === 0 ? (
+          <div className="bg-white rounded-lg border border-secondary-200/70 p-5">
+            <p className="text-sm font-label font-semibold text-foreground-900 mb-1">Location to be confirmed</p>
+            <p className="text-sm text-foreground-500">The couple haven&rsquo;t shared a venue yet. Please wait for the location before booking any travel.</p>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {TRANSPORT_OPTIONS.map((opt) => (
             <div key={opt.title} className="bg-white rounded-lg border border-secondary-200/70 p-4">
@@ -119,6 +127,7 @@ export default function GuestGettingTherePage() {
             </div>
           ))}
         </div>
+        )}
       </section>
 
       {/* ── Venue Addresses ── */}
@@ -173,7 +182,7 @@ export default function GuestGettingTherePage() {
             <p className="text-sm text-foreground-600 leading-relaxed">{wedding.parking_notes}</p>
           ) : (
             <p className="text-sm text-foreground-400 italic">
-              Parking details will be confirmed closer to the wedding date. If you have any specific parking requirements, please let the couple know through your RSVP.
+              The couple haven&rsquo;t shared parking details yet. If you have any specific parking requirements, please let the couple know through your RSVP.
             </p>
           )}
         </div>
@@ -188,7 +197,7 @@ export default function GuestGettingTherePage() {
         {shuttles.length === 0 ? (
           <div className="bg-white rounded-lg border border-secondary-200/70 p-5">
             <p className="text-sm text-foreground-400 italic">
-              Shuttle information will be confirmed closer to the wedding date. The couple are working on transport arrangements for their guests.
+              The couple haven&rsquo;t shared any shuttle details.
             </p>
           </div>
         ) : (

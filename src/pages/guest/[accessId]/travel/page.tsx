@@ -179,7 +179,7 @@ export default function GuestTravelPage() {
             {shuttles.length > 0 ? `${shuttles.length} shuttle${shuttles.length !== 1 ? 's' : ''} available` : 'Shuttle TBC'}
           </p>
           <p className="text-[11px] text-foreground-500">
-            {wedding?.parking_notes ? 'Parking available' : 'Parking details TBC'}
+            {wedding?.parking_notes ? 'Parking details shared' : 'Parking details TBC'}
           </p>
           <span className="inline-flex items-center gap-1 text-[11px] font-label text-primary-600 mt-2 group-hover:text-primary-700 whitespace-nowrap">
             View details <i className="ri-arrow-right-line text-[10px]" />

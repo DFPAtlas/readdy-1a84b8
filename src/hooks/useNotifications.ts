@@ -33,12 +33,14 @@ function saveDemoNotifications(notifs: AppNotification[]) {
   } catch { /* storage full — ignore */ }
 }
 
-/** Runs a query and treats a permission or network failure as "nothing to show". */
-async function rows<T>(query: PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+/** Runs a query, treating a failure as "nothing to show" but reporting it so the page can say so. */
+async function rows<T>(query: PromiseLike<{ data: T[] | null; error: unknown }>, onFail?: () => void): Promise<T[]> {
   try {
     const { data, error } = await query;
+    if (error) onFail?.();
     return error ? [] : (data ?? []);
   } catch {
+    onFail?.();
     return [];
   }
 }
@@ -51,50 +53,61 @@ function isoDate(offsetDays: number): string {
 
 async function loadSources(weddingId: string): Promise<LiveNotificationSources> {
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
+  let failed = 0;
+  const onFail = () => { failed += 1; };
   const [submissions, questions, pendingAssets, reports, payments, tasks, contributions] = await Promise.all([
     rows<LiveNotificationSources['submissions'][number]>(
       supabase.from('rsvp_submissions')
         .select('id, invitation_id, status, submitted_at, revision, is_late')
         .eq('wedding_id', weddingId).eq('is_draft', false).gte('submitted_at', since)
         .order('submitted_at', { ascending: false }).limit(50),
+      onFail,
     ),
     rows<LiveNotificationSources['questions'][number]>(
       supabase.from('guest_questions')
         .select('id, subject, category, created_at')
         .eq('wedding_id', weddingId).eq('status', 'pending')
         .order('created_at', { ascending: false }).limit(50),
+      onFail,
     ),
     rows<LiveNotificationSources['pendingAssets'][number]>(
       supabase.from('gallery_assets')
         .select('id, created_at')
         .eq('wedding_id', weddingId).in('moderation_status', ['pending', 'awaiting_review', 'held'])
         .order('created_at', { ascending: false }).limit(200),
+      onFail,
     ),
     rows<LiveNotificationSources['reports'][number]>(
       supabase.from('gallery_reports')
         .select('id, reason, created_at')
         .eq('wedding_id', weddingId).eq('status', 'pending')
         .order('created_at', { ascending: false }).limit(50),
+      onFail,
     ),
     rows<LiveNotificationSources['payments'][number]>(
       supabase.from('budget_payments')
         .select('id, expense_id, amount, due_at, status')
         .eq('wedding_id', weddingId).in('status', ['scheduled', 'overdue'])
         .lte('due_at', isoDate(14)).order('due_at', { ascending: true }).limit(50),
+      onFail,
     ),
     rows<LiveNotificationSources['tasks'][number]>(
       supabase.from('wedding_tasks')
         .select('id, title, due_date, status')
         .eq('wedding_id', weddingId).in('status', ['pending', 'in_progress']).is('archived_at', null)
         .lte('due_date', isoDate(7)).order('due_date', { ascending: true }).limit(50),
+      onFail,
     ),
     rows<LiveNotificationSources['contributions'][number]>(
       supabase.from('gift_fund_contributions')
         .select('id, contributor_name, amount_minor, currency, paid_at, visibility')
         .eq('wedding_id', weddingId).eq('payment_status', 'paid').gte('paid_at', since)
         .order('paid_at', { ascending: false }).limit(50),
+      onFail,
     ),
   ]);
+  // Some sources can be off limits for a member's role; every one failing means we can't tell.
+  if (failed === 7) throw new Error('Could not load notifications. Please refresh to try again.');
 
   const invitationIds = [...new Set(submissions.map((s) => s.invitation_id).filter(Boolean))];
   const expenseIds = [...new Set(payments.map((p) => p.expense_id).filter((id): id is string => !!id))];
@@ -115,7 +128,7 @@ async function loadSources(weddingId: string): Promise<LiveNotificationSources> 
 }
 
 export function useNotifications() {
-  const { weddingId, activeWedding } = useActiveWedding();
+  const { weddingId, activeWedding, loading: weddingLoading } = useActiveWedding();
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const weddingName = activeWedding?.title || '';
@@ -251,7 +264,7 @@ export function useNotifications() {
     markAllRead,
     filteredNotifications,
     resetNotifications,
-    loading,
+    loading: loading || (!isDemoMode && weddingLoading),
     error,
     refresh: load,
   };
