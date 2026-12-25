@@ -114,6 +114,7 @@ secureServe(async (req: Request) => {
         await supabase.from("gallery_albums").update({
           description: album.description,
           album_type: album.album_type,
+          is_published: true,
           publication_status: "published",
           visibility: "all_guests",
           sort_order: album.sort_order,
@@ -129,6 +130,7 @@ secureServe(async (req: Request) => {
           description: album.description,
           album_type: album.album_type,
           cover_asset_id: null,
+          is_published: true,
           publication_status: "published",
           visibility: "all_guests",
           sort_order: album.sort_order,
