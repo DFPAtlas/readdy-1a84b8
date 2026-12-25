@@ -30,7 +30,7 @@ export default function GuestGalleryFavouritesPage() {
     return albums
       .flatMap((album) =>
         album.assets
-          .filter((asset) => isFavourited(asset) && (asset.moderation_status === 'approved' || asset.publication_status === 'published'))
+          .filter((asset) => isFavourited(asset) && asset.moderation_status === 'approved')
           .map((asset) => ({ ...asset, album_title: album.title, album_id: album.id }))
       )
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());

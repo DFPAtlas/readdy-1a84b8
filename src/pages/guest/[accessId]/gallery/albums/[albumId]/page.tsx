@@ -55,7 +55,7 @@ export default function GuestGalleryAlbumDetailPage() {
   const enrichedAssets = useMemo(() => {
     if (!album) return [];
     return album.assets
-      .filter((a) => a.moderation_status === 'approved' || a.publication_status === 'published')
+      .filter((a) => a.moderation_status === 'approved')
       .map((a) => ({ ...a, is_favourited: isFavourited(a) }));
   }, [album, isFavourited]);
 

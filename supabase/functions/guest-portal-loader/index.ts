@@ -1,5 +1,6 @@
 import { getWeddingFeatures } from '../_shared/requireEntitlement.ts';
 import { oneRelation } from "../_shared/relations.ts";
+import { canViewAlbum, isAssetVisibleToGuests } from "../_shared/galleryVisibility.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { edgeGuestCorsHeaders, resolveGuestCorsOrigin, sha256Hex, validGuestSessionSecret } from "../_shared/guestAccess.ts";
 import { secureServe } from "../_shared/httpSecurity.ts";
@@ -280,26 +281,16 @@ secureServe(async (req: Request) => {
 
     // Gallery
     let galleryData: Record<string, unknown> | null = null;
-    const { data: albums } = await supabase.from("gallery_albums").select("*").eq("wedding_id", session.wedding_id).in("publication_status", ["published", "scheduled"]).order("sort_order").order("created_at");
+    const { data: albums } = await supabase.from("gallery_albums").select("*").eq("wedding_id", session.wedding_id).eq("is_published", true).is("archived_at", null).order("sort_order").order("created_at");
     if (features.gallery && albums && albums.length > 0) {
       const albumIds = albums.map((a) => a.id);
       const { data: gAudiences } = await supabase.from("gallery_album_audiences").select("*").eq("wedding_id", session.wedding_id).in("album_id", albumIds);
-      const audMap = new Map<string, Array<Record<string, unknown>>>();
-      (gAudiences || []).forEach((aud) => { const arr = audMap.get(aud.album_id as string) || []; arr.push(aud); audMap.set(aud.album_id as string, arr); });
-      function canViewAlbum(album: Record<string, unknown>): boolean {
-        const v = album.visibility || "all_guests"; const ra = album.reveal_at as string | null;
-        if (v === "hidden") return false;
-        if (v === "hidden_until_date" && ra) return now >= new Date(ra);
-        if (v === "all_guests") return true;
-        const auds = audMap.get(album.id as string); if (!auds || auds.length === 0) return true;
-        for (const a of auds) { if (a.audience_type === "invitation" && a.invitation_id === session.invitation_id) return true; if (a.audience_type === "guest" && guestIds.includes(a.guest_id as string)) return true; if (a.audience_type === "household" && householdIds.includes(a.household_id as string)) return true; }
-        return false;
-      }
-      const visibleAlbums = albums.filter((a) => canViewAlbum(a));
+      const viewer = { invitationId: session.invitation_id as string, guestIds: guestIds as string[], householdIds: householdIds as string[] };
+      const visibleAlbums = albums.filter((a) => canViewAlbum(a, gAudiences || [], viewer, now));
       const visibleAlbumIds = visibleAlbums.map((a) => a.id);
       const { data: allAssets } = await supabase.from("gallery_assets").select("*").eq("wedding_id", session.wedding_id).in("album_id", visibleAlbumIds).order("sort_order").order("created_at");
-      const approvedAssets = (allAssets || []).filter((a) => a.moderation_status === "approved" || a.publication_status === "published");
-      const myUploads = (allAssets || []).filter((a) => a.uploaded_by_guest_id && guestIds.includes(a.uploaded_by_guest_id as string) && a.moderation_status !== "approved" && a.publication_status !== "published");
+      const approvedAssets = (allAssets || []).filter(isAssetVisibleToGuests);
+      const myUploads = (allAssets || []).filter((a) => a.uploaded_by_guest_id && guestIds.includes(a.uploaded_by_guest_id as string) && !isAssetVisibleToGuests(a));
       const visibleAssets = [...approvedAssets, ...myUploads];
       const signedUrlMap = new Map<string, string>(); const thumbUrlMap = new Map<string, string>();
       const B = 50;
