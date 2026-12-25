@@ -5,7 +5,7 @@ import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { useAuth } from '@/context/AuthProvider';
-import { useSubscription } from '@/hooks/useSubscription';
+import { trialAvailable, useSubscription } from '@/hooks/useSubscription';
 import { useWeddingEntitlements } from '@/hooks/useWeddingEntitlements';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { getActivePlans, formatPrice, getComparisonFeatures, isUpgrade } from '@/lib/plans';
@@ -451,8 +451,8 @@ export default function BillingPage() {
                         <span className="text-sm text-foreground-500 font-label">/mo</span>
                       )}
                     </div>
-                    {plan.trialDays > 0 && !isCurrent && (
-                      <p className="text-xs text-accent-700 font-label mb-2">{plan.trialDays}-day free trial</p>
+                    {plan.trialDays > 0 && !isCurrent && trialAvailable(subscription) && (
+                      <p className="text-xs text-accent-700 font-label mb-2">{plan.trialDays}-day free trial on your first paid plan</p>
                     )}
 
                     <ul className="mt-3 space-y-1.5 flex-1">
@@ -699,7 +699,9 @@ export default function BillingPage() {
                   <p className="text-xs text-foreground-500">
                     You will be redirected to Stripe to complete this change securely.
                     {isUpgrade(currentPlanKey, showUpgradeConfirm)
-                      ? ' Your new features will be available immediately after payment.'
+                      ? trialAvailable(subscription)
+                        ? ' If this is your first paid plan, your 14-day free trial starts straight away and you don\u2019t need a card. Otherwise, your new features unlock after payment.'
+                        : ' Your new features will be available immediately after payment.'
                       : ' Changes take effect at the end of your current billing period.'}
                   </p>
                 )}
