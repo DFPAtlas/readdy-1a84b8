@@ -34,6 +34,7 @@ vi.mock('@/context/AuthProvider', () => {
   const user = { id: 'u' };
   return { useAuth: () => ({ user }) };
 });
+vi.mock('@/components/base/ScrollReveal', () => ({ default: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock('@/components/feature/AppShell', () => ({ default: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock('@/hooks/useInvitationSend', () => ({ useInvitationSend: () => ({ sendingIds: new Set() }) }));
 vi.mock('@/hooks/useActiveWedding', () => ({
