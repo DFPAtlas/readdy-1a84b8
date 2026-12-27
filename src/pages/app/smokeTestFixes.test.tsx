@@ -5,6 +5,10 @@ import ResponsesPage from './invitations/responses/page';
 import InvitationsPage from './invitations/page';
 import GuestsPage from './guests/page';
 import NotificationsPage from './notifications/page';
+import WorkspaceActivity from '@/components/feature/WorkspaceActivity';
+import { GalleryThumbnail, GalleryMedia } from '../guest/[accessId]/gallery/components/GalleryComponents';
+import type { GalleryAsset } from '@/types/access';
+import GuestJourney from '../home/components/GuestJourney';
 import GettingTherePage from '../guest/[accessId]/travel/getting-there/page';
 
 type Row = Record<string, unknown>;
@@ -42,15 +46,18 @@ vi.mock('@/lib/supabase', () => ({
   supabase: {
     from(table: string) {
       const filters: Array<[string, unknown]> = [];
+      let columns = '';
       const run = async () => {
         const key = filters.some(([k]) => k === 'delivery_status') ? table + ':delivery' : table;
         await env.held[key];
+        if (table === 'task_activity_log' && columns.split(',').some((column) => column.trim() === 'summary')) return { data: null, count: null, error: new Error('Column summary does not exist') };
         if (env.fail.includes(key)) return { data: null, count: null, error: new Error('Unavailable') };
         const data = (env.tables[table] || []).filter((row) => filters.every(([k, v]) => !(k in row) || row[k] === v));
         return { data, count: data.length, error: null };
       };
       const query: Row = { then: (ok: never, bad: never) => run().then(ok, bad) };
       for (const m of ['select', 'in', 'is', 'not', 'or', 'gte', 'lte', 'order', 'limit', 'range', 'ilike', 'neq']) query[m] = () => query;
+      query.select = (value: string) => { columns = value; return query; };
       query.eq = (k: string, v: unknown) => { filters.push([k, v]); return query; };
       return query;
     },
@@ -137,4 +144,50 @@ it('travel shows an event venue with directions and general tips only', () => {
   expect(screen.getByText('QA Hall')).toBeTruthy();
   expect(screen.getByText('By Train')).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/parking is available|direct services|within walking distance/i);
+});
+
+it('loads task activity without requesting a non-existent summary column', async () => {
+  env.tables.task_activity_log = [{ id: 't', wedding_id: 'w', action: 'task_created', created_at: '2026-12-27T12:00:00Z' }];
+  render(<WorkspaceActivity />);
+  expect(await screen.findByText('task created')).toBeTruthy();
+  expect(screen.queryByText(/Some activity could not be loaded/)).toBeNull();
+});
+
+it('counts an empty active household and excludes archived or other-wedding households', async () => {
+  env.tables.guests = [guest(1, 'pending')];
+  env.tables.guest_households = [
+    { id: 'h1', wedding_id: 'w', status: 'active' },
+    { id: 'h2', wedding_id: 'w', status: 'archived' },
+    { id: 'h3', wedding_id: 'other', status: 'active' },
+  ];
+  render(<GuestsPage />);
+  await waitFor(() => expect(card('Households')).toBe('1Households'));
+});
+
+const media = (mime_type: string): GalleryAsset => ({
+  id: 'media', title: 'QA media', mime_type, description: null, storage_path: 'qa/media',
+  file_size: 100, width: null, height: null, moderation_status: 'approved', is_featured: false,
+  uploaded_by_guest_id: null, is_favourited: false, signed_url: 'https://example.com/media',
+  created_at: '2026-12-27T12:00:00Z',
+});
+
+it('does not use a video file as an image when a thumbnail is missing', () => {
+  const { container } = render(<GalleryThumbnail asset={media('video/mp4')} />);
+  expect(container.querySelector('img')).toBeNull();
+  expect(screen.getByText('Video')).toBeTruthy();
+});
+
+it('opens video with native controls and still renders photos as images', () => {
+  const { container, rerender } = render(<GalleryMedia asset={media('video/mp4')} />);
+  expect(container.querySelector('video')?.controls).toBe(true);
+  rerender(<GalleryMedia asset={media('image/jpeg')} />);
+  expect(container.querySelector('video')).toBeNull();
+  expect(screen.getByRole('img', { name: 'QA media' })).toBeTruthy();
+});
+
+it('links the example venue to a defined map location', () => {
+  render(<GuestJourney />);
+  const link = screen.getByRole('link', { name: 'Open example in Google Maps' });
+  expect(link.getAttribute('href')).toContain('query=52.2053%2C0.1218');
+  expect(link.getAttribute('href')).not.toContain('undefined');
 });
