@@ -15,6 +15,31 @@ export const ALBUM_TYPE_ICONS: Record<string, string> = {
   general: 'ri-image-line',
 };
 
+// ── Media thumbnail ──
+export function GalleryThumbnail({ asset }: { asset: GalleryAsset }) {
+  const isVideo = asset.mime_type?.startsWith('video/');
+  const src = isVideo ? asset.thumbnail_signed_url : asset.thumbnail_signed_url || asset.signed_url;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  return (
+    <div className="relative w-full h-full flex items-center justify-center bg-secondary-100">
+      {src && failedSrc !== src ? <img src={src} alt={asset.title || (isVideo ? 'Wedding video' : 'Wedding photo')} className="w-full h-full object-cover" loading="lazy" onError={() => setFailedSrc(src)} /> : <i className={`${isVideo ? 'ri-video-line' : 'ri-image-line'} text-3xl text-foreground-400`} aria-hidden="true" />}
+      {isVideo && <span className="absolute bottom-2 right-2 rounded bg-black/70 px-2 py-1 text-xs text-white"><i className="ri-play-fill" /> Video</span>}
+    </div>
+  );
+}
+
+// Media viewer used by the album and favourites lightboxes.
+export function GalleryMedia({ asset }: { asset: GalleryAsset }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const src = asset.signed_url;
+  if (!src || failedSrc === src) return <p role="status" className="text-white/70">This media is unavailable.</p>;
+  return asset.mime_type?.startsWith('video/') ? (
+    <video key={asset.id} src={src} poster={asset.thumbnail_signed_url || undefined} controls playsInline preload="metadata" aria-label={asset.title || 'Wedding video'} className="max-w-full max-h-[75vh] object-contain" onError={() => setFailedSrc(src)} />
+  ) : (
+    <img src={src} alt={asset.title || 'Wedding photo'} className="max-w-full max-h-[75vh] object-contain" onError={() => setFailedSrc(src)} />
+  );
+}
+
 // ── Lightbox ──
 
 interface LightboxProps {
@@ -29,6 +54,7 @@ interface LightboxProps {
 
 export function Lightbox({ assets, currentIndex, album, onClose, onNavigate, onFavourite, onReport }: LightboxProps) {
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [mediaError, setMediaError] = useState(false);
   const [showReportInput, setShowReportInput] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [reportSubmitted, setReportSubmitted] = useState(false);
@@ -53,6 +79,7 @@ export function Lightbox({ assets, currentIndex, album, onClose, onNavigate, onF
 
   useEffect(() => {
     setImageLoaded(false);
+    setMediaError(false);
     setShowReportInput(false);
     setReportSubmitted(false);
     setReportReason('');
@@ -96,7 +123,7 @@ export function Lightbox({ assets, currentIndex, album, onClose, onNavigate, onF
   if (!currentAsset) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/95 flex flex-col" role="dialog" aria-label="Image lightbox">
+    <div className="fixed inset-0 z-50 bg-black/95 flex flex-col" role="dialog" aria-label="Media lightbox">
       {/* Top bar */}
       <div className="flex items-center justify-between px-4 py-3 text-white/80">
         <div className="flex items-center gap-3 min-w-0">
@@ -121,7 +148,7 @@ export function Lightbox({ assets, currentIndex, album, onClose, onNavigate, onF
             <button
               onClick={handleDownload}
               className="w-9 h-9 flex items-center justify-center rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-              aria-label="Download image"
+              aria-label="Download media"
             >
               <i className="ri-download-line text-lg" />
             </button>
@@ -130,7 +157,7 @@ export function Lightbox({ assets, currentIndex, album, onClose, onNavigate, onF
             <button
               onClick={handleShare}
               className="w-9 h-9 flex items-center justify-center rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-              aria-label="Share image"
+              aria-label="Share media"
             >
               <i className="ri-share-line text-lg" />
             </button>
@@ -188,7 +215,7 @@ export function Lightbox({ assets, currentIndex, album, onClose, onNavigate, onF
           <button
             onClick={() => onNavigate(currentIndex - 1)}
             className="absolute left-2 md:left-4 z-10 w-10 h-10 flex items-center justify-center rounded-full bg-white/10 text-white/70 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
-            aria-label="Previous image"
+            aria-label="Previous media"
           >
             <i className="ri-arrow-left-s-line text-xl" />
           </button>
@@ -196,17 +223,16 @@ export function Lightbox({ assets, currentIndex, album, onClose, onNavigate, onF
 
         {/* Image */}
         <div className="relative max-w-full max-h-full">
-          {!imageLoaded && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-10 h-10 rounded-full border-2 border-white/20 border-t-white/60 animate-spin" />
-            </div>
+          {mediaError || !currentAsset.signed_url ? (
+            <p role="status" className="p-4 text-white">This media could not be loaded. Please try again later.</p>
+          ) : currentAsset.mime_type?.startsWith('video/') ? (
+            <video key={currentAsset.id} src={currentAsset.signed_url} poster={currentAsset.thumbnail_signed_url || undefined} controls playsInline preload="metadata" aria-label={currentAsset.title || 'Wedding video'} className="max-w-full max-h-[75vh] object-contain" onError={() => setMediaError(true)} />
+          ) : (
+            <>
+              {!imageLoaded && <div className="absolute inset-0 flex items-center justify-center"><div className="w-10 h-10 rounded-full border-2 border-white/20 border-t-white/60 animate-spin" /></div>}
+              <img key={currentAsset.id} src={currentAsset.signed_url} alt={currentAsset.title || 'Wedding gallery photo'} className={`max-w-full max-h-[75vh] object-contain transition-opacity duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`} onLoad={() => setImageLoaded(true)} onError={() => setMediaError(true)} />
+            </>
           )}
-          <img
-            src={currentAsset.signed_url}
-            alt={currentAsset.title || 'Wedding gallery photo'}
-            className={`max-w-full max-h-[75vh] object-contain transition-opacity duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
-            onLoad={() => setImageLoaded(true)}
-          />
         </div>
 
         {/* Right nav */}
@@ -214,7 +240,7 @@ export function Lightbox({ assets, currentIndex, album, onClose, onNavigate, onF
           <button
             onClick={() => onNavigate(currentIndex + 1)}
             className="absolute right-2 md:right-4 z-10 w-10 h-10 flex items-center justify-center rounded-full bg-white/10 text-white/70 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
-            aria-label="Next image"
+            aria-label="Next media"
           >
             <i className="ri-arrow-right-s-line text-xl" />
           </button>
@@ -243,12 +269,7 @@ export function Lightbox({ assets, currentIndex, album, onClose, onNavigate, onF
                   i === currentIndex ? 'border-white scale-110' : 'border-white/20 opacity-50 hover:opacity-80'
                 }`}
               >
-                <img
-                  src={asset.signed_url}
-                  alt=""
-                  className="w-full h-full object-cover"
-                  loading="lazy"
-                />
+                <GalleryThumbnail asset={asset} />
               </button>
             ))}
           </div>
