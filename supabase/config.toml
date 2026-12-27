@@ -122,3 +122,7 @@ verify_jwt = false
 
 [functions.contact-submit]
 verify_jwt = false
+
+# Authenticated by the handler's independent Svix signature and timestamp.
+[functions.vowora-delivery-relay]
+verify_jwt = false
