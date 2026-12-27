@@ -36,7 +36,7 @@ export default function WorkspaceActivity() {
       TABLES.map((table) =>
         supabase
           .from(table)
-          .select("id, action, summary, created_at")
+          .select(table === "task_activity_log" ? "id, action, created_at" : "id, action, summary, created_at")
           .eq("wedding_id", weddingId)
           .order("created_at", { ascending: false })
           .limit(limit),
@@ -47,8 +47,9 @@ export default function WorkspaceActivity() {
         setRows(
           responses
             .flatMap((response, i) =>
-              (response.data || []).map((row) => ({
+              ((response.data || []) as unknown as Array<Omit<Entry, "source" | "summary"> & { summary?: string | null }>).map((row) => ({
                 ...row,
+                summary: row.summary || "",
                 source: TABLES[i],
               })),
             )

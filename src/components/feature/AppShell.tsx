@@ -95,8 +95,8 @@ function SidebarContent({
         {!isDemoMode && (
           <div className="px-3 py-1.5 mb-1 rounded-md bg-background-50 border border-background-200">
             <div className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0" title="Build verified" />
-              <span className="text-[10px] font-mono text-foreground-400">{RELEASE_VERSION !== 'dev' ? `v${RELEASE_VERSION}` : 'dev build'}</span>
+              <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${RELEASE_VERSION !== 'dev' ? 'bg-green-500' : 'bg-amber-500'}`} title={RELEASE_VERSION !== 'dev' ? 'Release version' : 'Release version not configured'} />
+              <span className="text-[10px] font-mono text-foreground-400">{RELEASE_VERSION !== 'dev' ? `v${RELEASE_VERSION}` : 'Release unlabelled'}</span>
             </div>
           </div>
         )}

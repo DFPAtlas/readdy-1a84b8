@@ -7,6 +7,7 @@ import type { GalleryAlbum, GalleryAsset, GalleryData } from '@/types/access';
 import { edgeFunctionUrl } from '@/lib/edgeFunctions';
 import {
   Lightbox,
+  GalleryThumbnail,
   UploadModal,
   PendingUploadCard,
   GallerySkeleton,
@@ -90,7 +91,7 @@ export default function GuestGalleryPage() {
     const tabs: { id: string; label: string; icon: string; count: number; hasUploads: boolean }[] = [
       {
         id: 'all',
-        label: 'All photos',
+        label: 'All media',
         icon: 'ri-image-line',
         count: allApprovedAssets.length,
         hasUploads: false,
@@ -284,7 +285,7 @@ export default function GuestGalleryPage() {
           Wedding Gallery
         </h1>
         <p className="text-sm text-foreground-500 max-w-lg">
-          Browse photos shared by the couple and other guests. {hasAnyUploadAlbum && 'You can also upload your own photos to share with everyone.'}
+          Browse photos and videos shared by the couple and other guests. {hasAnyUploadAlbum && 'You can also upload your own photos to share with everyone.'}
         </p>
       </div>
 
@@ -381,18 +382,7 @@ export default function GuestGalleryPage() {
               onClick={() => openLightbox(index)}
               className="relative group rounded-xl overflow-hidden bg-background-50 aspect-[4/3] cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-300"
             >
-              {asset.signed_url ? (
-                <img
-                  src={asset.signed_url}
-                  alt={asset.title || 'Wedding gallery photo'}
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-secondary-100">
-                  <i className="ri-image-line text-3xl text-foreground-300" />
-                </div>
-              )}
+              <GalleryThumbnail asset={asset} />
 
               {/* Hover overlay */}
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
@@ -433,7 +423,7 @@ export default function GuestGalleryPage() {
 
       {/* ── Photo count ── */}
       <p className="text-xs text-foreground-350 text-center mt-10">
-        {enrichedAssets.length} photo{enrichedAssets.length !== 1 ? 's' : ''}
+        {enrichedAssets.length} media item{enrichedAssets.length !== 1 ? 's' : ''}
         {gallery.total_assets > 0 && ` of ${gallery.total_assets} total`}
       </p>
 

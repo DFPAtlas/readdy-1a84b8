@@ -1,6 +1,7 @@
 import type { GuestPortalData } from '@/hooks/useGuestPortal';
 import type { WeddingEvent, LocalPlace, AccommodationPlan, GuestTravelPlan } from '@/types/access';
 import { Link } from 'react-router-dom';
+import { GalleryThumbnail } from '../gallery/components/GalleryComponents';
 
 // ── Helpers ──
 
@@ -752,13 +753,7 @@ export function GalleryPreview({ data, basePath }: GalleryPreviewProps) {
         <div className="grid grid-cols-2 gap-1.5">
           {previewAssets.map((asset) => (
             <div key={asset.id} className="aspect-square rounded-md overflow-hidden bg-secondary-100">
-              {asset.signed_url ? (
-                <img src={asset.signed_url} alt={asset.title || 'Wedding photo'} className="w-full h-full object-cover" loading="lazy" />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-foreground-300">
-                  <i className="ri-image-line" />
-                </div>
-              )}
+              <GalleryThumbnail asset={asset} />
             </div>
           ))}
         </div>
@@ -768,7 +763,7 @@ export function GalleryPreview({ data, basePath }: GalleryPreviewProps) {
         {albumWithAssets && (
           <span><i className="ri-folder-line mr-1 text-foreground-400" />{albumWithAssets.title}</span>
         )}
-        <span><i className="ri-camera-line mr-1 text-foreground-400" />{gallery.total_assets} photo{gallery.total_assets !== 1 ? 's' : ''}</span>
+        <span><i className="ri-camera-line mr-1 text-foreground-400" />{gallery.total_assets} media item{gallery.total_assets !== 1 ? 's' : ''}</span>
         {gallery.my_favourites_count != null && gallery.my_favourites_count > 0 && (
           <span className="text-rose-500"><i className="ri-heart-fill mr-1 text-[10px]" />{gallery.my_favourites_count}</span>
         )}
