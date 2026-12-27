@@ -495,14 +495,18 @@ export function useGuestService() {
       if (statsErr) throw statsErr;
 
       const all = (guests || []) as Guest[];
-      const householdSet = new Set(all.filter((g) => g.household_id).map((g) => g.household_id));
+      // Count active household records, including an empty household awaiting guests.
+      const { count: householdCount, error: householdError } = await supabase
+        .from('guest_households').select('id', { count: 'exact', head: true })
+        .eq('wedding_id', weddingId).eq('status', 'active');
+      if (householdError) throw householdError;
 
       return {
         total: all.length,
         attending: all.filter((g) => g.rsvp_status === 'accepted').length,
         awaiting: all.filter((g) => !g.rsvp_status || g.rsvp_status === 'pending').length,
         declined: all.filter((g) => g.rsvp_status === 'declined').length,
-        households: householdSet.size,
+        households: householdCount ?? 0,
         dayGuests: all.filter((g) => g.ceremony_invited || g.reception_invited).length,
         eveningOnly: all.filter((g) => !g.ceremony_invited && !g.reception_invited && g.evening_invited).length,
         children: all.filter((g) => g.guest_type === 'child' || g.guest_type === 'infant').length,
