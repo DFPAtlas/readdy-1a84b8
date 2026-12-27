@@ -1,6 +1,10 @@
 import { guestJourneySteps } from '@/mocks/vowora';
 import ScrollReveal from '@/components/base/ScrollReveal';
 import { Link } from 'react-router-dom';
+import { GOOGLE_MAPS_KEY } from '@/lib/env';
+
+const SAMPLE_VENUE = '52.2053,0.1218';
+const sampleMapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(SAMPLE_VENUE)}`;
 
 export default function GuestJourney() {
   return (
@@ -42,17 +46,20 @@ export default function GuestJourney() {
             <ScrollReveal direction="right" delay={300} duration={700}>
               <div className="w-full rounded-xl overflow-hidden border border-secondary-100 shadow-sm">
                 <div className="relative w-full aspect-[4/3] bg-secondary-50">
-                  <iframe
-                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d5000!2d0.1218!3d52.2053!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNTLCsDEyJzE5LjEiTiAwwrAwNycxOC41IkU!5e0!3m2!1sen!2suk!4v1700000000000"
-                    width="100%"
-                    height="100%"
-                    style={{ border: 0 }}
-                    allowFullScreen
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                    title="Wedding venue location"
-                    className="absolute inset-0 w-full h-full"
-                  />
+                  {GOOGLE_MAPS_KEY.trim() ? (
+                    <iframe
+                      src={`https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(GOOGLE_MAPS_KEY.trim())}&q=${encodeURIComponent(SAMPLE_VENUE)}&zoom=13`}
+                      width="100%" height="100%" style={{ border: 0 }} loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade" title="Example wedding venue map"
+                      className="absolute inset-0 w-full h-full"
+                    />
+                  ) : (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-primary-600">
+                      <i className="ri-map-pin-line text-5xl" aria-hidden="true" />
+                      <p className="font-label text-sm">Example wedding venue</p>
+                    </div>
+                  )}
+                  <a href={sampleMapUrl} target="_blank" rel="noopener noreferrer" className="absolute bottom-3 left-3 bg-white px-3 py-2 rounded-md shadow text-primary-700 text-sm font-medium">Open example in Google Maps</a>
                 </div>
                 <div className="bg-white px-5 py-4 border-t border-secondary-100">
                   <div className="flex items-center gap-2 text-sm text-primary-600 font-label font-medium">
