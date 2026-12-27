@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useGuestPortal } from '@/hooks/useGuestPortal';
 import type { GalleryAlbum, GalleryAsset, GalleryData } from '@/types/access';
+import { GalleryThumbnail, GalleryMedia } from '../components/GalleryComponents';
 import { edgeFunctionUrl } from '@/lib/edgeFunctions';
 import { isDemoMode } from '@/demo/demoConfig';
 
@@ -112,7 +113,7 @@ export default function GuestGalleryFavouritesPage() {
                 className="relative group rounded-xl overflow-hidden bg-background-50 aspect-[4/3] cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-300"
               >
                 {asset.signed_url ? (
-                  <img src={asset.signed_url} alt={asset.title || 'Favourite photo'} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
+                  <GalleryThumbnail asset={asset} />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-secondary-100"><i className="ri-image-line text-3xl text-foreground-300" /></div>
                 )}
@@ -155,7 +156,7 @@ export default function GuestGalleryFavouritesPage() {
                     <i className="ri-arrow-left-s-line text-xl" />
                   </button>
                 )}
-                <img src={currentAsset.signed_url} alt={currentAsset.title || 'Wedding photo'} className="max-w-full max-h-[75vh] object-contain" />
+                <GalleryMedia key={currentAsset.id} asset={currentAsset} />
                 {lightboxIndex < favouriteAssets.length - 1 && (
                   <button onClick={() => setLightboxIndex(lightboxIndex + 1)} className="absolute right-2 md:right-4 z-10 w-10 h-10 flex items-center justify-center rounded-full bg-white/10 text-white/70 hover:bg-white/20 hover:text-white transition-colors cursor-pointer" aria-label="Next">
                     <i className="ri-arrow-right-s-line text-xl" />
