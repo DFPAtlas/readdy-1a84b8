@@ -142,6 +142,7 @@ supabase functions deploy email-campaign-send
 supabase functions deploy guest-portal-loader
 supabase functions deploy create-billing-portal-session
 supabase functions deploy gift-fund-create-checkout
+supabase functions deploy gift-fund-contribution-status
 supabase functions deploy gallery-moderate
 supabase functions deploy guest-gallery-upload
 ```

@@ -45,6 +45,7 @@ supabase functions deploy guest-settings-interact
 supabase functions deploy guest-update-interact
 supabase functions deploy gift-fund-connect
 supabase functions deploy gift-fund-create-checkout
+supabase functions deploy gift-fund-contribution-status
 supabase functions deploy travel-places-discover
 supabase functions deploy gallery-moderate
 supabase functions deploy settings-invite-member

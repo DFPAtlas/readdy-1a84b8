@@ -85,6 +85,7 @@ what is listed here.
 | `guest-gallery-upload` | SHA-256 hashes before lookup |
 | `save-travel-plan` | SHA-256 hashes before lookup |
 | `gift-fund-create-checkout` | SHA-256 hashes before lookup (session optional) |
+| `gift-fund-contribution-status` | Returns payment outcome for a contribution id; hashes a guest session before lookup when one is supplied |
 
 ### CORS
 

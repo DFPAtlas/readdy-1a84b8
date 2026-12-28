@@ -35,6 +35,9 @@ verify_jwt = false
 [functions.gift-fund-create-checkout]
 verify_jwt = false
 
+[functions.gift-fund-contribution-status]
+verify_jwt = false
+
 [functions.guest-gallery-interact]
 verify_jwt = false
 
