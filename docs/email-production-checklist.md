@@ -80,9 +80,11 @@ Reply-To: noreply@{RESEND_FROM_DOMAIN}
 
 ## Bounce/Complaint Handling
 
-- Resend webhook endpoint: Not yet implemented
-- Recommendation: Configure Resend webhooks for bounce/complaint monitoring
-- Action: Add bounced emails to `email_suppressions` table
+- Direct invitation delivery events are accepted by the signed `vowora-delivery-relay` function after PR #68.
+- Unknown provider status stays unconfirmed in the invitations UI. It is not shown as delivered.
+- Production still needs the relay deployed, `VOWORA_DELIVERY_RELAY_SECRET` set, and the approved central relay pointed at that function. See `docs/vowora-smoke-st01-delivery-tracking.md`.
+- Do not install a shared Resend account’s unrestricted API key, and do not rotate a working sending key for this tracking path.
+- Bounced or complained addresses are recorded in `email_suppressions` when a verified delivery event is applied.
 
 ## Pre-Launch Verification
 
