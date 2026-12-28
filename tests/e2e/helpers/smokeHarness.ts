@@ -426,6 +426,7 @@ const EMPTY_FUNCTION_PAYLOADS: Record<string, unknown> = {
   'gallery-shared-upload': { valid: true, assets: [], settings: {}, upload: null },
   'seating-table-lookup': { found: false, tables: [], messages: [] },
   'travel-places-discover': { places: [] },
+  'gift-fund-contribution-status': { found: false, outcome: 'unknown' },
 };
 
 function functionFixture(name: string): unknown {
