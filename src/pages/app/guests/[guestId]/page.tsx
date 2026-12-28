@@ -7,6 +7,7 @@ import { TAG_COLOUR_CLASSES } from '@/types/guest';
 import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
+import GuestToolsAccessGate from '@/components/feature/GuestToolsAccessGate';
 import type { DemoGuest } from '@/demo/demoTypes';
 
 // ── Helpers ──
@@ -737,8 +738,16 @@ function NormalGuestDetailPage() {
   );
 }
 
-export default function GuestDetailPage() {
+function GuestDetailPageContent() {
   const demoData = useDemoDataSafe();
   if (isDemoMode && demoData) return <DemoGuestDetailPage />;
   return <NormalGuestDetailPage />;
+}
+
+export default function GuestDetailPage() {
+  return (
+    <GuestToolsAccessGate>
+      <GuestDetailPageContent />
+    </GuestToolsAccessGate>
+  );
 }

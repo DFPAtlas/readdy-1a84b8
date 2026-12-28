@@ -6,6 +6,8 @@ import type { Guest } from '@/types/guest';
 import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
+import GuestToolsAccessGate from '@/components/feature/GuestToolsAccessGate';
+import { canExportGuestCsv } from '@/lib/guestToolAccess';
 import { useGuestService } from '@/hooks/useGuestService';
 import type { DemoGuest } from '@/demo/demoTypes';
 
@@ -185,7 +187,7 @@ function DemoExportPage() {
 
 function NormalExportPage() {
   const navigate = useNavigate();
-  const { weddingId } = useActiveWedding();
+  const { weddingId, permissions } = useActiveWedding();
   const svc = useGuestService();
   const [searchParams] = useSearchParams();
   const idsParam = searchParams.get('ids') || '';
@@ -208,6 +210,7 @@ function NormalExportPage() {
   };
 
   const handleExport = async () => {
+    if (!canExportGuestCsv(permissions)) return;
     setExporting(true);
     try {
       const guests = await svc.getExportData(includeArchived, selectedIds.length > 0 ? selectedIds : undefined);
@@ -292,8 +295,16 @@ function NormalExportPage() {
   );
 }
 
-export default function ExportPage() {
+function ExportPageContent() {
   const demoData = useDemoDataSafe();
   if (isDemoMode && demoData) return <DemoExportPage />;
   return <NormalExportPage />;
+}
+
+export default function ExportPage() {
+  return (
+    <GuestToolsAccessGate requireExport>
+      <ExportPageContent />
+    </GuestToolsAccessGate>
+  );
 }

@@ -3,10 +3,11 @@ import { useNavigate, useParams } from 'react-router-dom';
 import AppShell from '@/components/feature/AppShell';
 import { supabase } from '@/lib/supabase';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
+import GuestToolsAccessGate from '@/components/feature/GuestToolsAccessGate';
 import type { Guest, GuestHousehold } from '@/types/guest';
 import { DELIVERY_METHOD_OPTIONS } from '@/types/guest';
 
-export default function HouseholdNewEditPage() {
+function HouseholdNewEditPageContent() {
   const { householdId } = useParams();
   const navigate = useNavigate();
   const { weddingId } = useActiveWedding();
@@ -194,5 +195,13 @@ export default function HouseholdNewEditPage() {
         </div>
       </div>
     </AppShell>
+  );
+}
+
+export default function HouseholdNewEditPage() {
+  return (
+    <GuestToolsAccessGate>
+      <HouseholdNewEditPageContent />
+    </GuestToolsAccessGate>
   );
 }

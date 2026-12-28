@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { useGuestService } from '@/hooks/useGuestService';
 import { isDemoMode } from '@/demo/demoConfig';
+import GuestToolsAccessGate from '@/components/feature/GuestToolsAccessGate';
 
 type ImportStep = 'upload' | 'mapping' | 'validate' | 'results';
 
@@ -59,9 +60,17 @@ function DemoImportPage() {
   );
 }
 
-export default function ImportPage() {
+function ImportPageContent() {
   if (isDemoMode) return <DemoImportPage />;
   return <NormalImportPage />;
+}
+
+export default function ImportPage() {
+  return (
+    <GuestToolsAccessGate>
+      <ImportPageContent />
+    </GuestToolsAccessGate>
+  );
 }
 
 function NormalImportPage() {

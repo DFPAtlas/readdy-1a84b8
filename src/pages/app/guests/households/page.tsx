@@ -6,6 +6,7 @@ import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { useGuestService } from '@/hooks/useGuestService';
+import GuestToolsAccessGate from '@/components/feature/GuestToolsAccessGate';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
 function DemoHouseholdsPage() {
@@ -212,8 +213,16 @@ function NormalHouseholdsPage() {
   );
 }
 
-export default function HouseholdsPage() {
+function HouseholdsPageContent() {
   const demoData = useDemoDataSafe();
   if (isDemoMode && demoData) return <DemoHouseholdsPage />;
   return <NormalHouseholdsPage />;
+}
+
+export default function HouseholdsPage() {
+  return (
+    <GuestToolsAccessGate>
+      <HouseholdsPageContent />
+    </GuestToolsAccessGate>
+  );
 }

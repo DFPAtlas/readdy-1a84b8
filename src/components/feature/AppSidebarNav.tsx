@@ -1,6 +1,8 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import SidebarNavLink from '@/components/feature/SidebarNavLink';
+import { useActiveWedding } from '@/hooks/useActiveWedding';
+import { canSeeGuestNavItem } from '@/lib/guestToolAccess';
 
 type GroupKey = 'plan' | 'guests' | 'share' | 'onTheDay' | 'after' | 'account';
 
@@ -184,6 +186,19 @@ export default function AppSidebarNav({
   showAdmin: boolean;
 }) {
   const { pathname } = useLocation();
+  const { permissions } = useActiveWedding();
+  const visibleGroups = useMemo(
+    () => GROUPS.map((group) => ({
+      ...group,
+      items: group.items
+        .filter((item) => canSeeGuestNavItem(item.href, permissions))
+        .map((item) => ({
+          ...item,
+          subLinks: item.subLinks?.filter((sub) => canSeeGuestNavItem(sub.href, permissions)),
+        })),
+    })),
+    [permissions],
+  );
   const [openGroup, setOpenGroup] = useState<GroupKey | null>(() => activeGroupKey(pathname));
   const [accountOpen, setAccountOpen] = useState<boolean>(() => activeGroupKey(pathname) === 'account');
 
@@ -304,7 +319,7 @@ export default function AppSidebarNav({
           ))}
 
           <div className="pt-1">
-            {GROUPS.map((group) => {
+            {visibleGroups.map((group) => {
               const open = openGroup === group.key;
               return (
                 <Fragment key={group.key}>

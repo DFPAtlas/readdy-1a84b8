@@ -7,6 +7,8 @@ import { TAG_COLOUR_CLASSES, TAG_COLOUR_OPTIONS } from '@/types/guest';
 import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
+import GuestToolsAccessGate from '@/components/feature/GuestToolsAccessGate';
+import { canExportGuestCsv } from '@/lib/guestToolAccess';
 import { useGuestService } from '@/hooks/useGuestService';
 import type { GuestStats } from '@/hooks/useGuestService';
 import type { DemoGuest } from '@/demo/demoTypes';
@@ -663,17 +665,26 @@ function DemoGuestsListPage() {
 
 // ── Export ──
 
-export default function GuestsListPage() {
+function GuestsListPageContent() {
   const demoData = useDemoDataSafe();
   if (isDemoMode && demoData) return <DemoGuestsListPage />;
   return <NormalGuestsListPage />;
+}
+
+export default function GuestsListPage() {
+  return (
+    <GuestToolsAccessGate>
+      <GuestsListPageContent />
+    </GuestToolsAccessGate>
+  );
 }
 
 // ── Original Supabase-based page ──
 
 function NormalGuestsListPage() {
   const navigate = useNavigate();
-  const { weddingId } = useActiveWedding();
+  const { weddingId, permissions } = useActiveWedding();
+  const canExport = canExportGuestCsv(permissions);
   const svc = useGuestService();
   const { listGuests, listHouseholds, listTags, getStats } = svc;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -894,7 +905,7 @@ function NormalGuestsListPage() {
             <button onClick={() => navigate('/app/guests/new')} className="btn-primary text-sm cursor-pointer whitespace-nowrap"><i className="ri-add-line mr-1.5" />Add guest</button>
             <button onClick={() => navigate('/app/guests/households')} className="btn-outline text-sm cursor-pointer whitespace-nowrap"><i className="ri-home-4-line mr-1.5" />Households</button>
             <button onClick={() => navigate('/app/guests/import')} className="btn-outline text-sm cursor-pointer whitespace-nowrap"><i className="ri-upload-line mr-1.5" />Import</button>
-            <button onClick={() => navigate('/app/guests/export')} className="btn-outline text-sm cursor-pointer whitespace-nowrap"><i className="ri-download-line mr-1.5" />Export</button>
+            {canExport && <button onClick={() => navigate('/app/guests/export')} className="btn-outline text-sm cursor-pointer whitespace-nowrap"><i className="ri-download-line mr-1.5" />Export</button>}
           </div>
         </div>
 
@@ -1005,7 +1016,7 @@ function NormalGuestsListPage() {
               ) : (
                 <button onClick={() => setConfirmRestore(Array.from(selectedIds))} className="btn-outline text-xs py-1.5 text-accent-600 border-accent-200 hover:bg-accent-50 cursor-pointer whitespace-nowrap"><i className="ri-refresh-line mr-1" />Restore</button>
               )}
-              <button onClick={() => navigate(`/app/guests/export?ids=${Array.from(selectedIds).join(',')}`)} className="btn-outline text-xs py-1.5 cursor-pointer whitespace-nowrap"><i className="ri-download-line mr-1" />Export selected</button>
+              {canExport && <button onClick={() => navigate(`/app/guests/export?ids=${Array.from(selectedIds).join(',')}`)} className="btn-outline text-xs py-1.5 cursor-pointer whitespace-nowrap"><i className="ri-download-line mr-1" />Export selected</button>}
             </div>
             <button onClick={() => setSelectedIds(new Set())} className="text-xs text-foreground-500 hover:text-foreground-700 cursor-pointer ml-auto whitespace-nowrap">Deselect all</button>
           </div>

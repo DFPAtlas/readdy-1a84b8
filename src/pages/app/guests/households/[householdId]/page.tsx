@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import AppShell from '@/components/feature/AppShell';
 import { supabase } from '@/lib/supabase';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
+import GuestToolsAccessGate from '@/components/feature/GuestToolsAccessGate';
 import type { GuestHousehold, Guest } from '@/types/guest';
 import { DELIVERY_METHOD_OPTIONS } from '@/types/guest';
 
@@ -45,7 +46,7 @@ function HouseholdInvitationCard({ householdId }: { householdId: string }) {
   );
 }
 
-export default function HouseholdDetailPage() {
+function HouseholdDetailPageContent() {
   const { householdId } = useParams();
   const navigate = useNavigate();
   const { weddingId } = useActiveWedding();
@@ -138,5 +139,13 @@ export default function HouseholdDetailPage() {
         </div>
       </div>
     </AppShell>
+  );
+}
+
+export default function HouseholdDetailPage() {
+  return (
+    <GuestToolsAccessGate>
+      <HouseholdDetailPageContent />
+    </GuestToolsAccessGate>
   );
 }

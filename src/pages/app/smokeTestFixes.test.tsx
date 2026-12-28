@@ -38,7 +38,16 @@ vi.mock('@/components/base/ScrollReveal', () => ({ default: ({ children }: { chi
 vi.mock('@/components/feature/AppShell', () => ({ default: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock('@/hooks/useInvitationSend', () => ({ useInvitationSend: () => ({ sendingIds: new Set() }) }));
 vi.mock('@/hooks/useActiveWedding', () => ({
-  useActiveWedding: () => ({ weddingId: env.weddingLoading ? null : 'w', loading: env.weddingLoading, permissions: {} }),
+  useActiveWedding: () => ({
+    weddingId: env.weddingLoading ? null : 'w',
+    loading: env.weddingLoading,
+    permissions: {
+      canManageGuests: true,
+      canViewGuestContactDetails: true,
+      canExportPrivateData: true,
+      canManageInvitations: true,
+    },
+  }),
 }));
 vi.mock('@/hooks/useGuestPortal', () => ({
   useGuestPortal: () => ({ loading: false, error: null, data: { wedding: {}, portal_settings: { show_travel: true }, weddingVenues: [], events: env.events } }),
