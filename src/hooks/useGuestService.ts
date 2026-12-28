@@ -1,6 +1,8 @@
 import { useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
+import { collectPagedRows } from '@/lib/guestExport';
+import { buildIlikeOrFilter } from '@/lib/postgrestSearch';
 import type {
   Guest,
   GuestHousehold,
@@ -75,10 +77,10 @@ export function useGuestService() {
       if (filters.guest_type) q = q.eq('guest_type', filters.guest_type);
       if (filters.invitation_group) q = q.eq('invitation_group', filters.invitation_group);
 
-      if (filters.search) {
-        const s = filters.search;
-        q = q.or(`full_name.ilike.%${s}%,last_name.ilike.%${s}%,preferred_name.ilike.%${s}%,email.ilike.%${s}%`);
-      }
+      const searchFilter = filters.search
+        ? buildIlikeOrFilter(['full_name', 'last_name', 'preferred_name', 'email'], filters.search)
+        : null;
+      if (searchFilter) q = q.or(searchFilter);
 
       if (filters.contact_complete === 'complete') q = q.or('email.not.is.null,mobile_phone.not.is.null');
       else if (filters.contact_complete === 'missing') q = q.is('email', null).is('mobile_phone', null);
@@ -588,19 +590,21 @@ export function useGuestService() {
 
   const getExportData = useCallback(async (includeArchived: boolean, selectedIds?: string[]): Promise<Guest[]> => {
     if (!weddingId) return [];
-    try {
+    // Page through the list so a large wedding is not loaded as one unbounded payload.
+    return collectPagedRows(async (from, to) => {
       let q = supabase
         .from('guests')
         .select('*')
         .eq('wedding_id', weddingId)
-        .order('full_name');
+        .order('full_name')
+        .order('id')
+        .range(from, to);
       if (!includeArchived) q = q.eq('status', 'active');
       if (selectedIds && selectedIds.length > 0) q = q.in('id', selectedIds);
-      const { data } = await q;
+      const { data, error: err } = await q;
+      if (err) throw err;
       return (data || []) as Guest[];
-    } catch {
-      return [];
-    }
+    });
   }, [weddingId]);
 
   const getExportCount = useCallback(async (includeArchived: boolean, selectedIds?: string[]): Promise<number> => {

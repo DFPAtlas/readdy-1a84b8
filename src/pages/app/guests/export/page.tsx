@@ -7,6 +7,7 @@ import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { useGuestService } from '@/hooks/useGuestService';
+import { escapeGuestCsvCell } from '@/lib/guestExport';
 import type { DemoGuest } from '@/demo/demoTypes';
 
 const ALL_COLUMNS = [
@@ -53,13 +54,7 @@ function getRsvpLabel(status: string): string {
   return 'Awaiting reply';
 }
 
-function escapeCSV(val: unknown): string {
-  if (val === null || val === undefined) return '';
-  const s = String(val);
-  if (s.includes(',') || s.includes('"') || s.includes('\n')) return `"${s.replace(/"/g, '""')}"`;
-  if (s.startsWith('=') || s.startsWith('+') || s.startsWith('-') || s.startsWith('@')) return `'${s}`;
-  return s;
-}
+const escapeCSV = escapeGuestCsvCell;
 
 function DemoExportPage() {
   const navigate = useNavigate();

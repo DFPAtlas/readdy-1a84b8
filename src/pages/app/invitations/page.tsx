@@ -5,6 +5,7 @@ import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { isDemoMode } from '@/demo/demoConfig';
 import type { DemoInvitation, DemoGuest } from '@/demo/demoTypes';
 import { oneRelation } from '@/lib/relations';
+import { buildIlikeOrFilter } from '@/lib/postgrestSearch';
 import { supabase } from '@/lib/supabase';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { useInvitationSend } from '@/hooks/useInvitationSend';
@@ -57,7 +58,8 @@ function NormalInvitationsPage() {
       if (filters.type) query = query.eq('invitation_type', filters.type);
       if (filters.active_archived === 'active') query = query.not('status', 'eq', 'archived');
       else if (filters.active_archived === 'archived') query = query.eq('status', 'archived');
-      if (filters.search) query = query.or(`internal_name.ilike.%${filters.search}%,formal_recipient_name.ilike.%${filters.search}%`);
+      const invitationSearchFilter = buildIlikeOrFilter(['internal_name', 'formal_recipient_name'], filters.search);
+      if (invitationSearchFilter) query = query.or(invitationSearchFilter);
       const sortMap: Record<string, { col: string; asc: boolean }> = { internal_name_asc: { col: 'internal_name', asc: true }, internal_name_desc: { col: 'internal_name', asc: false }, created_at_desc: { col: 'created_at', asc: false }, created_at_asc: { col: 'created_at', asc: true }, status_asc: { col: 'status', asc: true } };
       const s = sortMap[filters.sort] || sortMap.created_at_desc;
       query = query.order(s.col, { ascending: s.asc });
