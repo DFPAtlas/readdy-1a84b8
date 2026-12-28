@@ -36,10 +36,11 @@ describe('buildWeddingSitemap', () => {
 });
 
 describe('siteOrigin', () => {
-  it('normalises the configured URL and falls back to vowora.uk', () => {
+  it('normalises the configured URL and refuses a missing production value', () => {
     expect(siteOrigin('https://vowora.uk/')).toBe('https://vowora.uk');
-    expect(siteOrigin('')).toBe('https://vowora.uk');
-    expect(siteOrigin('not a url')).toBe('https://vowora.uk');
-    expect(siteOrigin('javascript:alert(1)')).toBe('https://vowora.uk');
+    expect(() => siteOrigin('')).toThrow(/PUBLIC_SITE_URL/);
+    expect(() => siteOrigin('not a url')).toThrow(/PUBLIC_SITE_URL/);
+    expect(() => siteOrigin('javascript:alert(1)')).toThrow(/PUBLIC_SITE_URL/);
+    expect(siteOrigin('', 'local')).toBe('http://localhost:3000');
   });
 });

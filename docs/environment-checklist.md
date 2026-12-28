@@ -46,7 +46,8 @@
 
 | Variable | Required | Used By | Validated | Launch Impact |
 |----------|----------|---------|-----------|---------------|
-| `SITE_URL` | Yes | `invitation-send` for invite links, `validate-invitation` for redirects | ⚠️ Falls back to hardcoded `https://vowora.uk` | High — invitation links may use wrong domain |
+| `PUBLIC_SITE_URL` | Yes | Edge Functions that build invite, checkout, unsubscribe and monitor links | Production returns an error if missing | High — invitation links may use the wrong domain |
+| `SEATING_LOOKUP_SECRET` | Yes | `seating-lookup-codes`, `seating-table-lookup` | Lookup is refused if missing; no service-role fallback | High — table lookup cannot issue or accept codes |
 
 ---
 
@@ -86,6 +87,6 @@
 
 ## Recommendations
 
-1. **`SITE_URL` fallback**: The hardcoded `https://vowora.uk` fallback in `invitation-send` should be replaced with a required check — if SITE_URL is missing, the function should return an explicit error rather than silently using the wrong domain. (Medium)
+1. **`PUBLIC_SITE_URL`**: Edge Functions now refuse to build public links when `PUBLIC_SITE_URL` (or `SITE_URL`) is missing in production, rather than using `https://vowora.uk`.
 2. **Add `.env.production` template**: Create a `.env.production.example` with production-appropriate defaults. (Low)
 3. **Edge Function env validation**: Add startup validation in all edge functions to fail fast with clear error messages when required secrets are missing. (Low)

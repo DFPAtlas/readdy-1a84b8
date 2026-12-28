@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { sha256Hex, validGuestSessionSecret } from "../_shared/guestAccess.ts";
 import Stripe from "npm:stripe@22.6.0";
 import { secureServe } from "../_shared/httpSecurity.ts";
+import { isPublicSiteOriginError, resolvePublicSiteOriginFromEnv } from "../_shared/publicSiteOrigin.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -232,7 +233,7 @@ secureServe(async (req: Request) => {
     }
 
     // ── Build origin URLs ──
-    const origin = new URL(Deno.env.get("PUBLIC_SITE_URL") || "https://vowora.uk").origin;
+    const origin = resolvePublicSiteOriginFromEnv((name) => Deno.env.get(name));
     const basePathHeader = "";
     const pathPrefix = basePathHeader ? `/${basePathHeader}` : "";
 
@@ -300,6 +301,12 @@ secureServe(async (req: Request) => {
   } catch (err) {
     const denied = entitlementErrorResponse(err, corsHeaders);
     if (denied) return denied;
+    if (isPublicSiteOriginError(err)) {
+      console.error("gift-fund-create-checkout error:", err.message);
+      return new Response(JSON.stringify({ error: err.message }), {
+        status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     console.error("gift-fund-create-checkout error:", err);
     return new Response(JSON.stringify({ error: "Could not create payment session. Please try again." }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },

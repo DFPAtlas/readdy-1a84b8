@@ -2,6 +2,7 @@ import { requireEntitlement, entitlementErrorResponse } from '../_shared/require
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import Stripe from "npm:stripe@22.6.0";
 import { secureServe } from "../_shared/httpSecurity.ts";
+import { isPublicSiteOriginError, resolvePublicSiteOriginFromEnv } from "../_shared/publicSiteOrigin.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -252,7 +253,7 @@ secureServe(async (req: Request) => {
       }
 
       // Get the base path for return URL
-      const origin = req.headers.get("origin") || "https://vowora.uk";
+      const origin = req.headers.get("origin") || resolvePublicSiteOriginFromEnv((name) => Deno.env.get(name));
       const basePathHeader = req.headers.get("x-base-path") || "";
       const pathPrefix = basePathHeader ? `/${basePathHeader}` : "";
 
@@ -279,6 +280,12 @@ secureServe(async (req: Request) => {
   } catch (err) {
     const denied = entitlementErrorResponse(err, corsHeaders);
     if (denied) return denied;
+    if (isPublicSiteOriginError(err)) {
+      console.error("gift-fund-connect error:", err.message);
+      return new Response(JSON.stringify({ error: err.message }), {
+        status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     console.error("gift-fund-connect error:", err);
     return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },

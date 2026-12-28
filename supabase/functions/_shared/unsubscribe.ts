@@ -1,3 +1,5 @@
+import { resolvePublicSiteOriginFromEnv } from "./publicSiteOrigin.ts";
+
 export async function unsubscribeToken(
   wedding: string,
   email: string,
@@ -32,7 +34,7 @@ export async function unsubscribeUrl(
   if (!secret) throw new Error("Email preferences are not configured");
   const url = new URL(
     "/unsubscribe",
-    Deno.env.get("PUBLIC_SITE_URL") || "https://vowora.uk",
+    resolvePublicSiteOriginFromEnv((name) => Deno.env.get(name)),
   );
   url.searchParams.set("wedding", wedding);
   url.searchParams.set("email", email);

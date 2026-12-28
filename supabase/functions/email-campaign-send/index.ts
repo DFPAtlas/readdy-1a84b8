@@ -2,6 +2,7 @@ import { requireEntitlement, entitlementErrorResponse } from '../_shared/require
 import { unsubscribeUrl } from "../_shared/unsubscribe.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { secureServe } from "../_shared/httpSecurity.ts";
+import { isPublicSiteOriginError } from "../_shared/publicSiteOrigin.ts";
 
 const corsHeaders = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 
@@ -342,6 +343,7 @@ secureServe(async (req: Request) => {
             stats.failed++;
           }
         } catch (sendErr: unknown) {
+          if (isPublicSiteOriginError(sendErr)) throw sendErr;
           const msg = sendErr instanceof Error ? sendErr.message : 'Unknown error';
           await supabaseClient.from('email_campaign_recipients').update({
             status: 'failed',
@@ -374,6 +376,10 @@ secureServe(async (req: Request) => {
   } catch (err) {
     const denied = entitlementErrorResponse(err, corsHeaders);
     if (denied) return denied;
+    if (isPublicSiteOriginError(err)) {
+      console.error('email-campaign-send error:', err.message);
+      return new Response(JSON.stringify({ error: err.message }), { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
     console.error('email-campaign-send error:', err instanceof Error ? err.message : String(err));
     return new Response(JSON.stringify({ error: 'The campaign could not be processed. Please try again.' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   }

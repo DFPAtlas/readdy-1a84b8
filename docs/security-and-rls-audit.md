@@ -143,7 +143,7 @@ None.
 
 1. **Hardcoded Edge Function URL** — `/invite/:token` page uses a hardcoded URL (`https://msisc09taib8ral0g0f1.helloreaddy.com/functions/v1/validate-invitation`) instead of `supabase.functions.invoke()`. The URL is functional but brittle — domain changes or deployment migrations would break invitation validation. The function itself is secure (no secrets in the URL). **Fix**: Replace with `supabase.functions.invoke('validate-invitation', { body: { rawToken: token } })`.
 
-2. **SITE_URL environment fallback** — `invitation-send` Edge Function falls back to a hardcoded `https://vowora.uk` when `SITE_URL` is not set. This creates a risk of invitation links pointing to the wrong domain. **Fix**: Return an explicit error when SITE_URL is missing rather than silently using the fallback.
+2. **SITE_URL environment fallback** — `invitation-send` and the other Edge Functions that build public links now require `PUBLIC_SITE_URL` (or `SITE_URL`) in production and return an explicit error when it is missing, rather than using `https://vowora.uk`.
 
 ### Low (3)
 

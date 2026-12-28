@@ -55,10 +55,10 @@ describe('seating lookup codes', () => {
     expect(normaliseGuestName(undefined)).toBe('');
   });
 
-  it('prefers a dedicated secret and falls back to the service role key', () => {
+  it('requires the dedicated seating lookup secret', () => {
     const env = (vars: Record<string, string>) => (name: string) => vars[name];
     expect(seatingLookupSecret(env({ SEATING_LOOKUP_SECRET: 'a', SUPABASE_SERVICE_ROLE_KEY: 'b' }))).toBe('a');
-    expect(seatingLookupSecret(env({ SUPABASE_SERVICE_ROLE_KEY: 'b' }))).toBe('b');
+    expect(seatingLookupSecret(env({ SUPABASE_SERVICE_ROLE_KEY: 'b' }))).toBe('');
     expect(seatingLookupSecret(env({}))).toBe('');
   });
 });

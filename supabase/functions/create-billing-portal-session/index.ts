@@ -1,20 +1,12 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import Stripe from "npm:stripe@22.6.0";
 import { secureServe } from "../_shared/httpSecurity.ts";
+import { isPublicSiteOriginError, resolvePublicSiteOriginFromEnv } from "../_shared/publicSiteOrigin.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
-
-// Only HTTP(S) origins are valid for public links and hosted checkout redirects.
-function resolvePublicSiteOrigin(configured: string | undefined): string {
-  try {
-    const url = new URL(configured?.trim() || 'https://vowora.uk');
-    if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) return url.origin;
-  } catch { /* Invalid deployment configuration uses the canonical public site. */ }
-  return 'https://vowora.uk';
-}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -78,7 +70,7 @@ secureServe(async (req: Request) => {
       return json({ error: 'No billing account found' }, 404);
     }
 
-    const origin = resolvePublicSiteOrigin(Deno.env.get('PUBLIC_SITE_URL'));
+    const origin = resolvePublicSiteOriginFromEnv((name) => Deno.env.get(name));
     const returnUrl = `${origin}/app/billing`;
 
     const session = await stripe.billingPortal.sessions.create({
@@ -88,6 +80,10 @@ secureServe(async (req: Request) => {
 
     return json({ url: session.url });
   } catch (err) {
+    if (isPublicSiteOriginError(err)) {
+      console.error('Portal error:', err.message);
+      return json({ error: err.message }, 503);
+    }
     console.error('Portal error:', err);
     return json({ error: 'Internal server error' }, 500);
   }

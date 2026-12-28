@@ -1,6 +1,6 @@
 import { lookupInvitationDelivery } from '../_shared/invitationDelivery.ts';
 import { requireEntitlement, entitlementErrorResponse } from '../_shared/requireEntitlement.ts';
-import { resolvePublicSiteOrigin } from "../_shared/publicSiteOrigin.ts";
+import { isPublicSiteOriginError, resolvePublicSiteOriginFromEnv } from "../_shared/publicSiteOrigin.ts";
 import { resolveGuestCorsOrigin, sha256Hex } from "../_shared/guestAccess.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.4";
 import { secureServe } from "../_shared/httpSecurity.ts";
@@ -97,7 +97,7 @@ function buildInvitationHtml(
   token: string,
   recipients: InvitationRecipientRow[],
 ): string {
-  const inviteUrl = `${resolvePublicSiteOrigin(Deno.env.get("PUBLIC_SITE_URL"))}/invite/${token}`;
+  const inviteUrl = `${resolvePublicSiteOriginFromEnv((name) => Deno.env.get(name))}/invite/${token}`;
   const preset = invitation.template?.style_preset || "minimal";
   const isDark = preset === "editorial";
 
@@ -244,7 +244,7 @@ function buildPlainText(
   wedding: WeddingRow,
   token: string,
 ): string {
-  const inviteUrl = `${resolvePublicSiteOrigin(Deno.env.get("PUBLIC_SITE_URL"))}/invite/${token}`;
+  const inviteUrl = `${resolvePublicSiteOriginFromEnv((name) => Deno.env.get(name))}/invite/${token}`;
   const lines: string[] = [];
   lines.push(`${wedding.partner_one_name} & ${wedding.partner_two_name}`);
   if (wedding.wedding_date) lines.push(formatDate(wedding.wedding_date));
@@ -378,6 +378,13 @@ secureServe(async (req: Request) => {
   } catch (err) {
     const denied = entitlementErrorResponse(err, responseHeaders);
     if (denied) return denied;
+    if (isPublicSiteOriginError(err)) {
+      console.error("invitation-send error:", err.message);
+      return new Response(JSON.stringify({ error: "site_url_not_configured", message: err.message }), {
+        status: 503,
+        headers: { ...responseHeaders, "Content-Type": "application/json" },
+      });
+    }
     console.error("invitation-send error:", err);
     return new Response(JSON.stringify({ error: "internal_error", message: "An unexpected error occurred" }), {
       status: 500,
@@ -513,7 +520,7 @@ async function handleSendIndividual(
 
     await logActivity(supabase, inv.wedding_id, invitationId, "token_generated", "Token generated (Resend not configured)", fingerprint);
 
-    const siteUrl = resolvePublicSiteOrigin(Deno.env.get("PUBLIC_SITE_URL"));
+    const siteUrl = resolvePublicSiteOriginFromEnv((name) => Deno.env.get(name));
     const inviteUrl = `${siteUrl}/invite/${rawToken}`;
     return jsonResponse({
       success: false,
@@ -726,7 +733,7 @@ async function handleGenerateToken(
     created_at: new Date().toISOString(),
   });
 
-  const siteUrl = resolvePublicSiteOrigin(Deno.env.get("PUBLIC_SITE_URL"));
+  const siteUrl = resolvePublicSiteOriginFromEnv((name) => Deno.env.get(name));
   const inviteUrl = `${siteUrl}/invite/${rawToken}`;
 
   return jsonResponse({

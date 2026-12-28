@@ -69,7 +69,7 @@ export function lookupCodeHash(publicationId: string, code: string): Promise<str
   return sha256Hex(`${publicationId}:${code}`);
 }
 
-/** Server secret: a dedicated SEATING_LOOKUP_SECRET, else the service role key. */
+/** Dedicated server secret for seating lookup codes. Lookup is refused without it. */
 export function seatingLookupSecret(get: (name: string) => string | undefined): string {
-  return get("SEATING_LOOKUP_SECRET") || get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  return (get("SEATING_LOOKUP_SECRET") || "").trim();
 }

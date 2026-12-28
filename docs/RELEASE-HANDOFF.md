@@ -10,7 +10,8 @@ The observed Vowora project reference is `fbtfomexfcwdwyxwcgot`. Confirm the tar
 
 Set these server-only secrets in Supabase, never with a VITE_ prefix:
 
-- PUBLIC_SITE_URL: canonical HTTPS origin, normally https://vowora.uk.
+- PUBLIC_SITE_URL: canonical HTTPS origin, normally https://vowora.uk. Required in production; Edge Functions refuse invite, checkout, unsubscribe and monitor links when it is missing rather than using vowora.uk.
+- SEATING_LOOKUP_SECRET: stable random secret for find-your-table codes. Required before deploying seating-lookup-codes and seating-table-lookup. Lookup does not fall back to SUPABASE_SERVICE_ROLE_KEY.
 - ALLOWED_ORIGINS: explicit preview/staging HTTPS origins when required.
 - RESEND_API_KEY, RESEND_FROM_DOMAIN and RESEND_WEBHOOK_SECRET.
 - STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET for the correct Stripe environment.
