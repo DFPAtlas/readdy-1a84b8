@@ -8,6 +8,7 @@ import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { useGuestService } from '@/hooks/useGuestService';
+import GuestToolsAccessGate from '@/components/feature/GuestToolsAccessGate';
 import type { DemoGuest } from '@/demo/demoTypes';
 
 // ── Adapter helpers ──
@@ -400,8 +401,16 @@ function NormalAddGuestPage() {
   );
 }
 
-export default function AddGuestPage() {
+function AddGuestPageContent() {
   const demoData = useDemoDataSafe();
   if (isDemoMode && demoData) return <DemoAddGuestPage />;
   return <NormalAddGuestPage />;
+}
+
+export default function AddGuestPage() {
+  return (
+    <GuestToolsAccessGate>
+      <AddGuestPageContent />
+    </GuestToolsAccessGate>
+  );
 }

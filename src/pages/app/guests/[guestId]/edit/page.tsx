@@ -7,6 +7,7 @@ import type { Guest, GuestHousehold, GuestTag } from '@/types/guest';
 import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
+import GuestToolsAccessGate from '@/components/feature/GuestToolsAccessGate';
 import type { DemoGuest } from '@/demo/demoTypes';
 
 function demoHouseholdToGuestHousehold(h: { id: string; display_name: string; status: string }): GuestHousehold {
@@ -257,8 +258,16 @@ function NormalEditGuestPage() {
   );
 }
 
-export default function EditGuestPage() {
+function EditGuestPageContent() {
   const demoData = useDemoDataSafe();
   if (isDemoMode && demoData) return <DemoEditGuestPage />;
   return <NormalEditGuestPage />;
+}
+
+export default function EditGuestPage() {
+  return (
+    <GuestToolsAccessGate>
+      <EditGuestPageContent />
+    </GuestToolsAccessGate>
+  );
 }

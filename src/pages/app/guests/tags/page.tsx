@@ -8,6 +8,7 @@ import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { useGuestService } from '@/hooks/useGuestService';
+import GuestToolsAccessGate from '@/components/feature/GuestToolsAccessGate';
 
 const DEMO_TAGS: (GuestTag & { usage_count: number })[] = [
   { id: 'tag-family', wedding_id: '', name: 'Family', colour_key: 'primary', usage_count: 8 },
@@ -233,8 +234,16 @@ function NormalTagsPage() {
   );
 }
 
-export default function TagsPage() {
+function TagsPageContent() {
   const demoData = useDemoDataSafe();
   if (isDemoMode && demoData) return <DemoTagsPage />;
   return <NormalTagsPage />;
+}
+
+export default function TagsPage() {
+  return (
+    <GuestToolsAccessGate>
+      <TagsPageContent />
+    </GuestToolsAccessGate>
+  );
 }
