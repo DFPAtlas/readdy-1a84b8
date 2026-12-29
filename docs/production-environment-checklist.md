@@ -27,9 +27,10 @@ Never prefix these with `VITE_`. Never place them in `.env`.
 | `RESEND_API_KEY` | Yes (for email) | `invitation-send`, `email-campaign-send` | Send transactional & invitation emails |
 | `RESEND_FROM_DOMAIN` | Yes (for email) | `invitation-send` | Verified sending domain (e.g. `vowora.uk`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Yes | All Edge Functions | Service-role access for server-side operations |
+| `SEATING_LOOKUP_SECRET` | Yes (for seating lookup) | `seating-lookup-codes`, `seating-table-lookup` | Dedicated HMAC secret for find-your-table codes. Lookup is refused without it |
 | `VITE_PUBLIC_SUPABASE_URL` | Yes | All Edge Functions | Supabase project URL (referenced server-side) |
 | `SUPABASE_URL` | Yes | All Edge Functions | Same as VITE_PUBLIC_SUPABASE_URL, used by Deno client |
-| `SITE_URL` | No | `invitation-send` | Override for invite link URLs (falls back to `https://vowora.uk`) |
+| `PUBLIC_SITE_URL` | Yes | Edge Functions that build public links | Canonical HTTPS origin (e.g. `https://vowora.uk`). Production refuses the request if this is missing |
 
 ## Edge Function-Specific Secrets
 
@@ -37,7 +38,7 @@ Never prefix these with `VITE_`. Never place them in `.env`.
 |---|---|
 | `validate-invitation` | `VITE_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` |
 | `submit-rsvp` | `VITE_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` |
-| `invitation-send` | `VITE_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `RESEND_FROM_DOMAIN` |
+| `invitation-send` | `VITE_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `RESEND_FROM_DOMAIN`, `PUBLIC_SITE_URL` |
 | `email-campaign-send` | `VITE_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `RESEND_FROM_DOMAIN` |
 | `create-subscription-checkout` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `STRIPE_SECRET_KEY` |
 | `create-billing-portal-session` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `STRIPE_SECRET_KEY` |
@@ -53,7 +54,9 @@ Never prefix these with `VITE_`. Never place them in `.env`.
 | `gift-fund-create-checkout` | `VITE_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` |
 | `travel-places-discover` | `VITE_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` |
 | `gallery-moderate` | `VITE_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` |
-| `settings-invite-member` | `VITE_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` |
+| `settings-invite-member` | `VITE_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `PUBLIC_SITE_URL` |
+| `seating-lookup-codes` | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SEATING_LOOKUP_SECRET` |
+| `seating-table-lookup` | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SEATING_LOOKUP_SECRET` |
 
 ## Supabase Auth Configuration
 

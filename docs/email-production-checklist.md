@@ -44,7 +44,7 @@ Reply-To: noreply@{RESEND_FROM_DOMAIN}
 - Includes couple names, wedding date, event details
 - RSVP button linking to secure invitation token URL
 - Plain text fallback
-- Uses `SITE_URL` env var for invite link construction
+- Uses `PUBLIC_SITE_URL` (or `SITE_URL`) for invite link construction and refuses to send if it is missing in production
 
 ### Campaign Email
 - Customisable HTML content blocks

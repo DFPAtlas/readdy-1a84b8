@@ -5,7 +5,7 @@
 // attempts are rate limited per browser fingerprint.
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { edgeGuestCorsHeaders, sha256Hex } from "../_shared/guestAccess.ts";
-import { lookupCodeHash, normaliseGuestName, normaliseLookupCode } from "../_shared/seatingLookup.ts";
+import { lookupCodeHash, normaliseGuestName, normaliseLookupCode, seatingLookupSecret } from "../_shared/seatingLookup.ts";
 import { secureServe } from "../_shared/httpSecurity.ts";
 
 const MAX_FAILED_ATTEMPTS = 10;
@@ -26,6 +26,11 @@ secureServe(async (req: Request) => {
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const unavailable = { available: false };
+
+  if (!seatingLookupSecret((name) => Deno.env.get(name))) {
+    console.error("seating-table-lookup error: SEATING_LOOKUP_SECRET is not configured");
+    return reply({ error: "Lookup is temporarily unavailable." }, 500);
+  }
 
   try {
     const body = await req.json().catch(() => ({}));

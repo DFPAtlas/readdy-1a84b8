@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.4";
 import Stripe from "npm:stripe@22.6.0";
 import { secureServe } from "../_shared/httpSecurity.ts";
+import { resolvePublicSiteOriginFromEnv } from "../_shared/publicSiteOrigin.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -463,15 +464,7 @@ function formatLongDate(iso: string | null): string {
 }
 
 function billingEmailOrigin(): string {
-  try {
-    const url = new URL(Deno.env.get('PUBLIC_SITE_URL')?.trim() || 'https://vowora.uk');
-    if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) {
-      return url.origin;
-    }
-  } catch {
-    /* fall through to the canonical origin */
-  }
-  return 'https://vowora.uk';
+  return resolvePublicSiteOriginFromEnv((name) => Deno.env.get(name));
 }
 
 function buildCancellationEmailHtml(params: {

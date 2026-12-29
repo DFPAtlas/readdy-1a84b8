@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
-import { resolvePublicSiteOrigin } from "../_shared/publicSiteOrigin.ts";
+import { isPublicSiteOriginError, resolvePublicSiteOriginFromEnv } from "../_shared/publicSiteOrigin.ts";
 import { Resend } from "npm:resend@6.13.0";
 import {
   sha256Hex,
@@ -151,7 +151,7 @@ secureServe(async (req) => {
       .eq("id", weddingId)
       .single();
     const site = new URL(
-      resolvePublicSiteOrigin(Deno.env.get("PUBLIC_SITE_URL")),
+      resolvePublicSiteOriginFromEnv((name) => Deno.env.get(name)),
     );
     const joinUrl = new URL(`/join/${token}`, site).toString();
     const apiKey = Deno.env.get("RESEND_API_KEY");
@@ -170,6 +170,7 @@ secureServe(async (req) => {
   } catch (error) {
     const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : '';
     if (/limit reached|requires Luxury/i.test(message)) return reply({ error: message }, 403);
+    if (isPublicSiteOriginError(error)) return reply({ error: message || "PUBLIC_SITE_URL is not configured." }, 503);
     return reply(
       { error: "The invitation could not be processed. Please retry." },
       500,

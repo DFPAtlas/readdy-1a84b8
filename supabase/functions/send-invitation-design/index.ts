@@ -4,6 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { edgeGuestCorsHeaders, sha256Hex } from "../_shared/guestAccess.ts";
 import { secureServe } from "../_shared/httpSecurity.ts";
 import { voworaInvitationSender } from "../_shared/invitationSender.ts";
+import { isPublicSiteOriginError, resolvePublicSiteOriginFromEnv } from "../_shared/publicSiteOrigin.ts";
 interface SendRequest {
   invitationId: string;
   /** Empty: send from Vowora's own address with the couple's names. */
@@ -223,9 +224,7 @@ secureServe(async (req: Request) => {
         );
     }
     const apiKey = Deno.env.get("RESEND_API_KEY");
-    const site = new URL(
-      Deno.env.get("PUBLIC_SITE_URL") || "https://vowora.uk",
-    );
+    const site = new URL(resolvePublicSiteOriginFromEnv((name) => Deno.env.get(name)));
     if (!apiKey || !from || site.protocol !== "https:")
       return reply(
         { accepted: false, error: "Invitation sending is not configured" },
@@ -378,6 +377,9 @@ secureServe(async (req: Request) => {
   } catch (error) {
     const denied = entitlementErrorResponse(error, headers);
     if (denied) return denied;
+    if (isPublicSiteOriginError(error)) {
+      return reply({ accepted: false, error: error.message }, 503);
+    }
     console.error("Invitation send failed", error);
     return reply(
       {

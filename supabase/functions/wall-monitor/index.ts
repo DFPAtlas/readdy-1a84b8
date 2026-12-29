@@ -21,6 +21,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.5
 import { edgeGuestCorsHeaders } from "../_shared/guestAccess.ts";
 import { entitlementErrorResponse, requireEntitlement } from "../_shared/requireEntitlement.ts";
 import { secureServe } from "../_shared/httpSecurity.ts";
+import { isPublicSiteOriginError, resolvePublicSiteOriginFromEnv } from "../_shared/publicSiteOrigin.ts";
 
 type Db = SupabaseClient;
 const TOKEN = /^[a-f0-9]{64}$/;
@@ -187,7 +188,14 @@ async function sendInvite(req: Request, db: Db, body: Record<string, unknown>, r
   const couple = [wedding?.partner_one_name, wedding?.partner_two_name].filter(Boolean).join(" & ") || "The couple";
   const weddingName = wedding?.title || couple;
   const hi = link.monitor_name ? `Hi ${link.monitor_name},` : "Hi,";
-  const url = `https://vowora.uk/monitor/${link.token}`;
+  let origin: string;
+  try {
+    origin = resolvePublicSiteOriginFromEnv((name) => Deno.env.get(name));
+  } catch (error) {
+    if (isPublicSiteOriginError(error)) return reply({ error: error.message }, 503);
+    throw error;
+  }
+  const url = `${origin}/monitor/${link.token}`;
   const text = [
     hi, "",
     `${couple} have asked you to look after the photo wall at ${weddingName}.`, "",

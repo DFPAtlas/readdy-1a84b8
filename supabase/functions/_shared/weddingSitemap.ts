@@ -3,6 +3,8 @@
  * Free of Deno APIs so the same rules are unit tested in the app.
  */
 
+import { resolvePublicSiteOrigin } from './publicSiteOrigin.ts';
+
 export interface SitemapSite {
   slug: string;
   lastmod: string | null;
@@ -19,15 +21,9 @@ function escapeXml(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
-/** The production origin, without a trailing slash. Falls back to vowora.uk. */
-export function siteOrigin(configured: string | null | undefined): string {
-  try {
-    const url = new URL((configured || '').trim() || 'https://vowora.uk');
-    if (url.protocol === 'https:' || url.protocol === 'http:') return url.origin;
-  } catch {
-    // fall through
-  }
-  return 'https://vowora.uk';
+/** The public origin, without a trailing slash. Missing production configuration throws. */
+export function siteOrigin(configured: string | null | undefined, environment?: string): string {
+  return resolvePublicSiteOrigin(configured ?? undefined, environment);
 }
 
 /** Builds a sitemaps.org urlset. Unsafe or duplicate slugs are skipped. */

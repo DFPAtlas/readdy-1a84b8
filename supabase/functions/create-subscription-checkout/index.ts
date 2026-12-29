@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import Stripe from "npm:stripe@22.6.0";
 import { secureServe } from "../_shared/httpSecurity.ts";
+import { isPublicSiteOriginError, resolvePublicSiteOriginFromEnv } from "../_shared/publicSiteOrigin.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -12,15 +13,6 @@ const VALID_PLAN_KEYS = ['free', 'essential', 'complete', 'luxury'];
 // A subscription in one of these states must be changed in the Stripe billing
 // portal, not by opening a second Checkout Session.
 const MANAGED_IN_PORTAL_STATUSES = ['active', 'trialing', 'past_due', 'unpaid', 'paused'];
-
-// Only HTTP(S) origins are valid for public links and hosted checkout redirects.
-function resolvePublicSiteOrigin(configured: string | undefined): string {
-  try {
-    const url = new URL(configured?.trim() || 'https://vowora.uk');
-    if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) return url.origin;
-  } catch { /* Invalid deployment configuration uses the canonical public site. */ }
-  return 'https://vowora.uk';
-}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -154,7 +146,7 @@ secureServe(async (req: Request) => {
     }
 
     // Build success/cancel URLs
-    const origin = resolvePublicSiteOrigin(Deno.env.get('PUBLIC_SITE_URL'));
+    const origin = resolvePublicSiteOriginFromEnv((name) => Deno.env.get(name));
 
     const successUrl = `${origin}/app/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl = `${origin}/app/billing?checkout=cancelled`;
@@ -224,6 +216,10 @@ secureServe(async (req: Request) => {
 
     return json({ url: session.url, sessionId: session.id });
   } catch (err) {
+    if (isPublicSiteOriginError(err)) {
+      console.error('Checkout error:', err.message);
+      return json({ error: err.message }, 503);
+    }
     console.error('Checkout error:', err);
     return json({ error: 'Internal server error' }, 500);
   }
