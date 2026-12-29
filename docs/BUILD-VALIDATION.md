@@ -24,4 +24,13 @@ The CI workflow now gates frontend checks, database/Edge checks, browser smoke t
 
 The first integrated GitHub run passed frontend, browser and backend jobs. Its full-history secret scan reported seven pre-existing findings: three intentionally public Supabase publishable keys, three synthetic test literals, and one historical Google Maps browser API key. The exact commit/path/rule/line fingerprints are recorded in `.gitleaksignore`; no blanket credential or test-file exclusion was added. New occurrences still fail the scan, and a synthetic canary verifies scanner detection before each history scan.
 
-The historical Google Maps key is absent from the current tree but remains in Git history. Rotate it or confirm appropriate API and website restrictions in Google Cloud before launch. Removing a file cannot revoke a key. No credential rotation was performed by this build.
+The historical Google Maps browser key is absent from the current tree but remains in Git history. The current frontend reads `VITE_PUBLIC_GOOGLE_MAPS_KEY` for Maps Embed frames. Removing a file cannot revoke a key. No credential rotation was performed by this build.
+
+Before launch, Martin should do this in Google Cloud for that historical browser key. Do not paste the key into tickets, chat or docs.
+
+1. Open the Google Cloud project that owns the historical Maps browser key.
+2. Restrict the key, or rotate it and restrict the replacement:
+   - Application restriction: HTTP referrers `https://vowora.uk/*` and `https://www.vowora.uk/*`.
+   - API restriction: Maps Embed API only.
+3. If rotating: create the replacement key with those restrictions, set it as `VITE_PUBLIC_GOOGLE_MAPS_KEY` in the host environment, republish, confirm maps still load on vowora.uk, then disable or delete the historical key.
+4. If keeping the historical key: confirm the same referrer and API restrictions are already in place. Restriction is the minimum; rotation is preferred because the old value remains readable in Git history.
