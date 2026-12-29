@@ -5,6 +5,7 @@ import { isDemoMode } from '@/demo/demoConfig';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { supabase } from '@/lib/supabase';
+import { buildIlikeOrFilter } from '@/lib/postgrestSearch';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import type { InvitationTemplate } from '@/types/invitation';
 import { INVITATION_TYPE_OPTIONS, DELIVERY_METHOD_OPTIONS } from '@/types/invitation';
@@ -135,7 +136,8 @@ function NormalNewInvitationPage() {
     } else {
       (async () => {
         let q = supabase.from('guests').select('id, full_name, last_name, preferred_name, email, mobile_phone, household_id, invitation_group').eq('wedding_id', weddingId).eq('status', 'active');
-        if (debouncedGuestSearch) q = q.or(`full_name.ilike.%${debouncedGuestSearch}%,last_name.ilike.%${debouncedGuestSearch}%,preferred_name.ilike.%${debouncedGuestSearch}%`);
+        const guestSearchFilter = buildIlikeOrFilter(['full_name', 'last_name', 'preferred_name'], debouncedGuestSearch);
+        if (guestSearchFilter) q = q.or(guestSearchFilter);
         const { data } = await q.limit(20);
         const rows = (data || []) as Array<Omit<GuestOption, 'has_active_invitation'>>;
         const ids = rows.map((g) => g.id);
