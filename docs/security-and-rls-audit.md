@@ -18,20 +18,21 @@ Vowora's security posture is **strong**. All wedding-scoped tables are protected
 
 ### Role Functions (SECURITY DEFINER, STABLE)
 
+Live policies use the helpers installed by `supabase/migrations/20261010130800_access_boundaries.sql`. See `docs/security/rls-matrix.md` for the table-by-table matrix.
+
 | Function | Logic | Status |
 |----------|-------|--------|
-| `wedding_member_role(wedding_id)` | Queries `wedding_members` WHERE `user_id = auth.uid()` AND `status = 'active'`, returns highest role | ✅ Suspended/removed members lose access |
-| `can_view_wedding(wedding_id)` | Calls `is_wedding_member(wedding_id)` | ✅ Read access gated |
-| `can_edit_wedding(wedding_id)` | Role must be one of: owner, partner, planner, editor, collaborator | ✅ Write access gated |
-| `can_manage_wedding_members(wedding_id)` | Role must be one of: owner, partner, planner | ✅ Member management gated |
+| `has_wedding_role(wedding_id, roles)` | Active membership for `auth.uid()` with a role in the given list. Planner access also requires the luxury plan. | ✅ Suspended/removed members lose access |
+| `is_wedding_member(wedding_id)` | Active owner, partner, planner, collaborator or viewer | ✅ Wedding visibility gated |
 
 ### Table-Level Policies
 
-All wedding-scoped tables follow this pattern:
-- **SELECT**: `can_view_wedding(wedding_id)` ← any active member
-- **INSERT**: `can_edit_wedding(wedding_id)` ← editor+
-- **UPDATE**: `can_edit_wedding(wedding_id)` ← editor+
-- **DELETE**: `can_edit_wedding(wedding_id)` ← editor+
+Wedding-scoped tables do **not** all share one member-wide read rule.
+
+- **Default SELECT**: any active wedding member, via `has_wedding_role` with owner, partner, planner, collaborator and viewer.
+- **Guest personal data SELECT**: owner, partner and planner only. This covers `guests`, `guest_households`, `invitations`, `invitation_recipients`, `invitation_access_tokens`, `invitation_activity_log`, `rsvp_submissions`, `rsvp_responses`, `rsvp_response_revisions`, `rsvp_event_responses`, `rsvp_custom_answers`, `guest_questions`, `guest_travel_plans`, `guest_notification_preferences`, `guest_consent_records`, `profile_change_records` and `guest_activity_log`.
+- **Default writes**: owner, partner and planner, except where a later policy narrows or widens a specific table.
+- Collaborators and viewers cannot read guest, invitation or RSVP rows.
 
 **Tables covered**: weddings, wedding_members, wedding_member_invitations, guests, guest_households, invitations, invitation_recipients, invitation_access_tokens, rsvp_submissions, rsvp_responses, wedding_suppliers, budgets, budget_items(legacy), gallery_assets, gallery_albums, seating_plans, seating_tables, seating_seats, wedding_website_configs, gift_registries, gift_registry_items, wedding_tasks, guest_questions, gift_funds, gift_fund_contributions, wedding_updates, wedding_faqs, guest_portal_settings, wedding_events.
 

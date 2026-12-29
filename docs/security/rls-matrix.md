@@ -1,20 +1,17 @@
-# Vowora RLS Matrix — Production Prompt 4
+# Vowora RLS Matrix
 
 ## Summary
 
-Every wedding-scoped table now enforces membership-based Row Level Security. The fixed UUID `00000000-0000-0000-0000-000000000001` has been purged from all policies. Anonymous/public access to private wedding data is denied.
+Every wedding-scoped table enforces role-based Row Level Security. Live policies come from `supabase/migrations/20261010130800_access_boundaries.sql`, with later table-specific overrides. Guest, invitation and RSVP rows are readable only by owner, partner and planner. Collaborators and viewers cannot read that guest personal data. Anonymous/public access to private wedding data is denied. This update corrects those guest personal-data reads against the live SQL. Some older non-guest rows still use the earlier `edit-role` label.
 
 ## Helper Functions
 
 | Function | Returns | Logic |
 |----------|---------|-------|
-| `is_wedding_member(uuid)` | boolean | auth.uid() has active membership for wedding_id |
-| `wedding_member_role(uuid)` | text | Active member's role (owner/partner/planner/collaborator/viewer) |
-| `can_view_wedding(uuid)` | boolean | Any active member |
-| `can_edit_wedding(uuid)` | boolean | Active member with role IN (owner, partner, planner, collaborator) |
-| `can_manage_wedding_members(uuid)` | boolean | Active member with role = owner |
+| `has_wedding_role(uuid, text[])` | boolean | `auth.uid()` has an active membership for the wedding and a role in the given list. A planner membership also requires the wedding’s effective plan to be luxury. |
+| `is_wedding_member(uuid)` | boolean | Active membership with role owner, partner, planner, collaborator or viewer |
 
-All functions use `auth.uid()` internally — no caller-supplied user ID accepted.
+All functions use `auth.uid()` internally — no caller-supplied user ID accepted. Live table policies call `has_wedding_role`, not the earlier Prompt 4 helpers `can_view_wedding` / `can_edit_wedding`.
 
 ## Role Baseline
 
@@ -26,7 +23,15 @@ All functions use `auth.uid()` internally — no caller-supplied user ID accepte
 | collaborator | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | viewer | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
+Planner guest, invitation and RSVP access also requires the luxury plan, because `has_wedding_role` withholds planner rights on lower plans.
+
 ## Table Policy Matrix
+
+Legend used below:
+
+- **member**: owner, partner, planner, collaborator or viewer
+- **planner+**: owner, partner or planner
+- **owner/partner**: owner or partner only
 
 ### Wedding Core
 
@@ -39,7 +44,7 @@ All functions use `auth.uid()` internally — no caller-supplied user ID accepte
 | wedding_schedule | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
 | wedding_styleboard | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
 | wedding_events | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
-| wedding_budgets | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
+| wedding_budgets | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
 | wedding_contacts | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
 | wedding_faqs | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
 | wedding_shuttles | ✅ | wedding_id | member | edit-role | edit-role | denied |
@@ -58,39 +63,39 @@ All functions use `auth.uid()` internally — no caller-supplied user ID accepte
 
 | Table | RLS | Wedding FK | SELECT | INSERT | UPDATE | DELETE |
 |-------|-----|-----------|--------|--------|--------|--------|
-| guests | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
-| guest_households | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
-| guest_tags | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
-| guest_tag_assignments | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
-| guest_relationships | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
-| guest_activity_log | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
-| guest_import_jobs | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
+| guests | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| guest_households | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| guest_tags | ✅ | wedding_id | member | planner+ | planner+ | planner+ |
+| guest_tag_assignments | ✅ | wedding_id | member | planner+ | planner+ | planner+ |
+| guest_relationships | ✅ | wedding_id | member | planner+ | planner+ | planner+ |
+| guest_activity_log | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| guest_import_jobs | ✅ | wedding_id | member | planner+ | planner+ | planner+ |
 
 ### Invitations & RSVP
 
 | Table | RLS | Wedding FK | SELECT | INSERT | UPDATE | DELETE |
 |-------|-----|-----------|--------|--------|--------|--------|
-| invitations | ✅ | wedding_id | member | edit-role | edit-role | denied |
-| invitation_templates | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
-| invitation_recipients | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
-| invitation_access_tokens | ✅ | wedding_id | member | edit-role | edit-role | denied |
-| invitation_activity_log | ✅ | wedding_id | member | edit-role | edit-role | denied |
-| invitation_access_activity | ✅ | wedding_id | member | member | denied | denied |
-| rsvp_submissions | ✅ | wedding_id | member | denied | member | denied |
-| rsvp_responses | ✅ | wedding_id | member | denied | member | denied |
-| rsvp_custom_answers | ✅ | wedding_id | member | denied | member | denied |
-| rsvp_event_responses | ✅ | wedding_id | member | denied | member | edit-role |
-| rsvp_response_revisions | ✅ | wedding_id | member | denied | denied | denied |
+| invitations | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| invitation_templates | ✅ | wedding_id | member | planner+ | planner+ | planner+ |
+| invitation_recipients | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| invitation_access_tokens | ✅ | wedding_id | planner+ | planner+ | planner+ | denied |
+| invitation_activity_log | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| invitation_access_activity | ✅ | wedding_id | owner/partner | planner+ | denied | denied |
+| rsvp_submissions | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| rsvp_responses | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| rsvp_custom_answers | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| rsvp_event_responses | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| rsvp_response_revisions | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
 
 ### Budget
 
 | Table | RLS | Wedding FK | SELECT | INSERT | UPDATE | DELETE |
 |-------|-----|-----------|--------|--------|--------|--------|
-| budget_categories | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
-| budget_expenses | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
-| budget_payments | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
-| budget_scenarios | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
-| budget_activity_log | ✅ | wedding_id | member | edit-role | edit-role | edit-role |
+| budget_categories | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| budget_expenses | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| budget_payments | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| budget_scenarios | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| budget_activity_log | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
 
 ### Seating
 
@@ -139,19 +144,19 @@ All functions use `auth.uid()` internally — no caller-supplied user ID accepte
 
 | Table | RLS | Wedding FK | SELECT | INSERT | UPDATE | DELETE |
 |-------|-----|-----------|--------|--------|--------|--------|
-| guest_travel_plans | ✅ | wedding_id | member | member | denied | denied |
-| guest_saved_travel_locations | ✅ | wedding_id | member | member | denied | member |
-| travel_shuttle_requests | ✅ | wedding_id | member | member | member | denied |
-| travel_location_event_links | ✅ | wedding_id | member | denied | denied | denied |
-| guest_access_sessions | ✅ | wedding_id | member | edit-role | edit-role | denied |
-| guest_portal_settings | ✅ | wedding_id | member | edit-role | edit-role | denied |
-| guest_portal_activity | ✅ | wedding_id | denied | member | denied | denied |
-| guest_notification_preferences | ✅ | wedding_id | member | member | member | denied |
-| guest_update_state | ✅ | wedding_id | member | member | member | denied |
-| guest_questions | ✅ | wedding_id | member | member | edit-role | edit-role |
-| question_activity | ✅ | via faq_id/question_id | member | member | denied | denied |
-| guest_calendar_activity | ✅ | wedding_id | member | member | edit-role | denied |
-| guest_consent_records | ✅ | wedding_id | member | member | denied | denied |
+| guest_travel_plans | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| guest_saved_travel_locations | ✅ | wedding_id | member | planner+ | planner+ | planner+ |
+| travel_shuttle_requests | ✅ | wedding_id | member | planner+ | planner+ | planner+ |
+| travel_location_event_links | ✅ | wedding_id | member | planner+ | planner+ | planner+ |
+| guest_access_sessions | ✅ | wedding_id | owner/partner | denied | denied | denied |
+| guest_portal_settings | ✅ | wedding_id | member | planner+ | planner+ | planner+ |
+| guest_portal_activity | ✅ | wedding_id | owner/partner | denied | denied | denied |
+| guest_notification_preferences | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| guest_update_state | ✅ | wedding_id | member | planner+ | planner+ | planner+ |
+| guest_questions | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
+| question_activity | ✅ | via faq_id/question_id | member | planner+ | planner+ | planner+ |
+| guest_calendar_activity | ✅ | wedding_id | member | planner+ | planner+ | planner+ |
+| guest_consent_records | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
 | guest_seating_activity | ✅ | wedding_id | member | denied | denied | denied |
 | update_read_states | ✅ | wedding_id | member | member | member | denied |
 
@@ -159,8 +164,8 @@ All functions use `auth.uid()` internally — no caller-supplied user ID accepte
 
 | Table | RLS | Wedding FK | SELECT | INSERT | UPDATE | DELETE |
 |-------|-----|-----------|--------|--------|--------|--------|
-| privacy_requests | ✅ | wedding_id | member | member | edit-role | denied |
-| profile_change_records | ✅ | wedding_id | member | edit-role | denied | denied |
+| privacy_requests | ✅ | wedding_id | owner/partner | denied | denied | denied |
+| profile_change_records | ✅ | wedding_id | planner+ | planner+ | planner+ | planner+ |
 
 ### Profiles (Non-wedding-scoped)
 
@@ -192,4 +197,4 @@ Audit deferred to dedicated prompt. Known functions: seed-demo-data, guest-setti
 
 ## Last Updated
 
-2026-07-19 — Production Prompt 4
+2026-12-28 — Guest, invitation and RSVP reads aligned with live `has_wedding_role` policies in `20261010130800_access_boundaries.sql`.

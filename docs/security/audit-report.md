@@ -61,8 +61,8 @@ Vowora has been through 16 production hardening prompts and already has strong s
 | Area | Status | Notes |
 |------|--------|-------|
 | RLS enabled | ✅ | On all 85+ wedding-scoped tables (see `docs/security/rls-matrix.md`) |
-| Membership functions | ✅ | `is_wedding_member`, `wedding_member_role`, `can_view_wedding`, `can_edit_wedding`, `can_manage_wedding_members` |
-| Role enforcement | ✅ | 5-tier hierarchy: owner > partner > planner > collaborator > viewer |
+| Membership functions | ✅ | Live checks are `has_wedding_role` and `is_wedding_member` (`docs/security/rls-matrix.md`) |
+| Role enforcement | ✅ | 5-tier hierarchy: owner > partner > planner > collaborator > viewer. Guest, invitation and RSVP rows are readable only by owner, partner and planner |
 | Cross-wedding isolation | ✅ | All RLS policies scoped to `wedding_id` via membership check |
 | Fixed UUID removed | ✅ | No hardcoded `00000000-0000-0000-0000-000000000001` in any policy |
 | Anon access denied | ✅ | `is_wedding_member()` returns false for anon users |
