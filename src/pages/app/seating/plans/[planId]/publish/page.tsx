@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import AppShell from '@/components/feature/AppShell';
 import { useActiveWedding } from '@/hooks/useActiveWedding';
 import { supabase } from '@/lib/supabase';
+import { countInvalidSeatingAssignments } from '@/lib/seatingAttendance';
 import type { SeatingPlan, FinalisationCheck, SeatingPublication } from '@/types/seating';
 import { PLAN_STATUS_LABELS, EVENT_TYPE_LABELS, AUDIT_STATUS_COLOURS, AUDIT_STATUS_LABELS } from '@/types/seating';
 
@@ -118,7 +119,7 @@ export default function SeatingPublishPage() {
         supabase.from('seating_plans').select('*').eq('id', planId).eq('wedding_id', weddingId).maybeSingle(),
         supabase.from('seating_publications').select('*').eq('seating_plan_id', planId).eq('wedding_id', weddingId).eq('status', 'published').is('disabled_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle(),
         supabase.from('seating_assignments').select('guest_id, table_id', { count: 'exact' }).eq('plan_id', planId).eq('wedding_id', weddingId),
-        supabase.from('guests').select('id, rsvp_status', { count: 'exact' }).eq('wedding_id', weddingId).eq('status', 'active').in('rsvp_status', ['accepted', 'pending']),
+        supabase.from('guests').select('id, rsvp_status', { count: 'exact' }).eq('wedding_id', weddingId).eq('status', 'active'),
         supabase.from('seating_tables').select('id, capacity', { count: 'exact' }).eq('plan_id', planId).eq('wedding_id', weddingId).is('archived_at', null),
         supabase.from('seating_conflicts').select('id').eq('wedding_id', weddingId).eq('seating_plan_id', planId).eq('severity', 'critical').in('status', ['open', 'reviewed']),
         supabase.from('guest_portal_settings').select('portal_enabled, seating_enabled, seating_emergency_disabled, seating_reveal_at').eq('wedding_id', weddingId).maybeSingle(),
@@ -144,9 +145,11 @@ export default function SeatingPublishPage() {
       const unseated = (guests || []).filter(g => g.rsvp_status === 'accepted' && !seatedIds.has(g.id));
       const pending = (guests || []).filter(g => g.rsvp_status === 'pending' && !seatedIds.has(g.id));
       const duplicate = new Set((assigns || []).map(a => a.guest_id)).size !== assigns?.length;
+      const invalidAssignments = countInvalidSeatingAssignments(guests || [], tablesData, assigns || []);
       const checksList: FinalisationCheck[] = [
         { id: 'all_seated', label: 'All attending guests seated', status: unseated.length === 0 ? 'passed' : 'failed', detail: unseated.length === 0 ? 'All confirmed guests are seated.' : `${unseated.length} guest${unseated.length > 1 ? 's' : ''} unseated.` },
         { id: 'pending', label: 'Pending RSVPs', status: pending.length ? 'warning' : 'passed', detail: pending.length ? `${pending.length} pending without seats. These do not block publication.` : 'No pending guests need seats.' },
+        { id: 'valid_assignments', label: 'All assigned guests and tables are valid', status: invalidAssignments ? 'failed' : 'passed', detail: invalidAssignments ? `${invalidAssignments} assignment(s) reference a declined or inactive guest or an unavailable table. Review seating before publishing.` : 'All assigned guests and tables are valid.' },
         { id: 'no_duplicates', label: 'No duplicate assignments', status: duplicate ? 'failed' : 'passed', detail: duplicate ? 'A guest has multiple assignments.' : 'No duplicate guests.' },
         { id: 'no_over_capacity', label: 'No over-capacity tables', status: tablesData.every((t) => t.capacity >= (assigns || []).filter((a: { table_id: string }) => a.table_id === t.id).length) ? 'passed' : 'failed', detail: tablesData.every((t) => t.capacity >= (assigns || []).filter((a: { table_id: string }) => a.table_id === t.id).length) ? 'All tables within capacity.' : 'Some tables exceed capacity.' },
         { id: 'no_critical_conflicts', label: 'No critical conflicts', status: (conflicts || []).length === 0 ? 'passed' : 'failed', detail: (conflicts || []).length === 0 ? 'No critical conflicts.' : `${(conflicts || []).length} critical conflict(s) unresolved.` },

@@ -11,6 +11,7 @@ import { listGiftFundsForWedding } from '@/lib/giftFundingRepository';
 import type { GiftFundListItem } from '@/types/giftFunding';
 import { PUBLIC_SITE_URL } from '@/lib/env';
 import { useOnboardingProgress } from '@/hooks/useOnboardingProgress';
+import { countEligibleSeating } from '@/lib/seatingAttendance';
 
 // ═══════════════════════════════════════════
 // Shared helpers
@@ -787,6 +788,7 @@ function NormalDashboard() {
     hasBudget: false,
     seatingPlanStarted: false,
     workingPlanName: '',
+    seatingCountsAvailable: false,
     seatedGuests: 0,
     unseatedGuests: 0,
   });
@@ -859,14 +861,21 @@ function NormalDashboard() {
         const workingPlanRes = await supabase.from('seating_plans').select('id, name').eq('wedding_id', weddingId).eq('is_working', true).maybeSingle();
         let seatedCount = 0;
         let unseatedCount = 0;
+        let seatingCountsAvailable = false;
         if (workingPlanRes.data) {
           const [saRes, gsRes] = await Promise.all([
-            supabase.from('seating_assignments').select('id').eq('plan_id', workingPlanRes.data.id),
-            supabase.from('guests').select('id').eq('wedding_id', weddingId).in('rsvp_status', ['accepted', 'pending']).eq('status', 'active'),
+            supabase.from('seating_assignments').select('guest_id', { count: 'exact' }).eq('plan_id', workingPlanRes.data.id).eq('wedding_id', weddingId),
+            supabase.from('guests').select('id, rsvp_status', { count: 'exact' }).eq('wedding_id', weddingId).eq('status', 'active'),
           ]);
-          seatedCount = (saRes.data || []).length;
-          const eligible = (gsRes.data || []).length;
-          unseatedCount = Math.max(0, eligible - seatedCount);
+          if (!saRes.error && !gsRes.error && saRes.data && gsRes.data &&
+              saRes.count === saRes.data.length && gsRes.count === gsRes.data.length &&
+              (gsRes.data.length > 0 || saRes.data.length === 0)) {
+            const eligibleGuests = gsRes.data.filter(g => g.rsvp_status === 'accepted' || g.rsvp_status === 'pending');
+            const counts = countEligibleSeating(eligibleGuests, saRes.data);
+            seatedCount = counts.seated;
+            unseatedCount = counts.unseated;
+            seatingCountsAvailable = true;
+          }
         }
 
         setStats({
@@ -902,6 +911,7 @@ function NormalDashboard() {
           hasBudget: !!budgetRes?.data,
           seatingPlanStarted: !!workingPlanRes.data,
           workingPlanName: workingPlanRes.data?.name || '',
+          seatingCountsAvailable,
           seatedGuests: seatedCount,
           unseatedGuests: unseatedCount,
         });
@@ -1372,11 +1382,11 @@ function NormalDashboard() {
                     </div>
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-foreground-600">Seated</span>
-                      <span className="font-label font-semibold text-emerald-600">{stats.seatedGuests}</span>
+                      <span className="font-label font-semibold text-emerald-600">{stats.seatingCountsAvailable ? stats.seatedGuests : 'Unavailable'}</span>
                     </div>
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-foreground-600">Unseated</span>
-                      <span className={`font-label font-semibold ${stats.unseatedGuests > 0 ? 'text-amber-600' : 'text-foreground-700'}`}>{stats.unseatedGuests}</span>
+                      <span className={`font-label font-semibold ${stats.unseatedGuests > 0 ? 'text-amber-600' : 'text-foreground-700'}`}>{stats.seatingCountsAvailable ? stats.unseatedGuests : 'Unavailable'}</span>
                     </div>
                   </div>
                   <div className="flex flex-col gap-1.5">
