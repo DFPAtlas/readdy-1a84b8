@@ -18,6 +18,27 @@ export async function checkSeatingPublication(db, owner, viewer, wedding, otherW
   await assert.rejects(publish(), /edit access/);
   await asUser(owner);
   await assert.rejects(publish(otherWedding), /edit access/);
+  // Entitlement must remain a separate gate even for a wedding editor.
+  await db.exec('reset role');
+  const hasSubscriptions = (await query("select to_regclass('public.wedora_subscriptions') is not null as present")).present;
+  if (hasSubscriptions) await query("update public.wedora_subscriptions set status='canceled' where wedding_id=$1",[wedding]);
+  else await query("select set_config('qa.entitlement','disabled',false)");
+  await asUser(owner);
+  await assert.rejects(publish(), /seating entitlement/);
+  await db.exec('reset role');
+  if (hasSubscriptions) await query("update public.wedora_subscriptions set status='active' where wedding_id=$1",[wedding]);
+  else await query("select set_config('qa.entitlement','enabled',false)");
+  await asUser(owner);
+  // Preserve manual draft version creation and labels, but forbid promotion
+  // into a publication record, direct plan flags and forged publication rows.
+  const draft = await query("insert into public.seating_plan_versions(wedding_id,seating_plan_id,version_number,reason,snapshot_data) values($1,$2,0,'Manual snapshot','{}') returning id",[wedding,plan]);
+  await query("update public.seating_plan_versions set label='Renamed draft snapshot' where id=$1",[draft.id]);
+  await assert.rejects(query("update public.seating_plan_versions set reason='plan_published' where id=$1",[draft.id]), /publication RPC/);
+  await assert.rejects(query("insert into public.seating_plan_versions(wedding_id,seating_plan_id,version_number,reason,snapshot_data) values($1,$2,1,'plan_published','{}')",[wedding,plan]), /publication RPC/);
+  await assert.rejects(query("insert into public.seating_publications(wedding_id,seating_plan_id,seating_plan_version_id,status) values($1,$2,$3,'published')",[wedding,plan,draft.id]), /publication RPC|permission denied/);
+  await assert.rejects(query("update public.seating_plans set is_published=true,status='published',published_at=now() where id=$1",[plan]), /publication RPC/);
+  await assert.rejects(query("insert into public.seating_plans(wedding_id,name,status,revision,is_published) values($1,'Forged published plan','published',1,true)",[wedding]), /publication RPC/);
+  await query("delete from public.seating_plan_versions where id=$1",[draft.id]);
   await assert.rejects(publish(), /Confirmed guests/);
   await db.exec('reset role');
   await query("insert into public.seating_assignments(wedding_id,plan_id,guest_id,table_id) values($1,$2,$3,$4)",[wedding,plan,guest,table]);
@@ -80,16 +101,33 @@ export async function checkSeatingPublication(db, owner, viewer, wedding, otherW
   await assert.rejects(query("update public.seating_plan_versions set snapshot_data='{}' where id=$1",[version.id]), /snapshot is immutable/);
   await asUser(owner);
 
+  await assert.rejects(query("update public.seating_publications set status='disabled' where id=$1",[result.publication.id]), /publication RPC|permission denied/);
+  await assert.rejects(query("delete from public.seating_publications where id=$1",[result.publication.id]), /publication RPC|permission denied/);
+  await assert.rejects(query("update public.seating_plans set status='archived',archived_at=now(),is_published=false where id=$1",[plan]), /publication RPC/);
+  await assert.rejects(query("delete from public.seating_plans where id=$1",[plan]), /Disable the seating publication first/);
+  await assert.rejects(query("delete from public.seating_plan_versions where id=$1",[version.id]), /snapshot is immutable/);
   await assert.rejects(publish(), /Reload/);
   await assert.rejects(publish(wedding,2), /already published/);
   const off = await disable(2,result.publication.id);
   assert.equal(off.result.plan.is_published,false);
   assert.equal(off.result.publication,null);
+  await assert.rejects(query("delete from public.seating_plan_versions where id=$1",[version.id]), /snapshot is immutable/);
+  // Planner is a legitimate editor in the production fixture. The standalone
+  // synthetic harness only stubs owner membership.
+  if (hasSubscriptions) {
+    await db.exec('reset role');
+    await query("update public.wedding_members set role='planner' where wedding_id=$1 and user_id=$2",[wedding,viewer]);
+    await asUser(viewer);
+  }
   const again = await publish(wedding,2,'none');
   assert.equal(again.result.publication.audience_settings.emergency_disable,true);
   assert.notEqual(again.result.publication.seating_plan_version_id,version.id);
   await disable(3,again.result.publication.id);
   await db.exec('reset role');
+  if (hasSubscriptions) await query("update public.wedding_members set role='viewer' where wedding_id=$1 and user_id=$2",[wedding,viewer]);
+  // Trusted retention can still remove an unreferenced published snapshot.
+  const retained = await query("insert into public.seating_plan_versions(wedding_id,seating_plan_id,version_number,reason,snapshot_data) values($1,$2,999,'plan_published','{}') returning id",[wedding,plan]);
+  await query("delete from public.seating_plan_versions where id=$1",[retained.id]);
   await query('delete from public.guests where id=$1',[pending]);
-  console.log('Seating publication, permissions, UUID, rollback and republication passed.');
+  console.log('Seating publication, entitlement, direct-write denial, draft snapshots, retention, UUID, rollback and republication passed.');
 }
