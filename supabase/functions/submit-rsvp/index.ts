@@ -136,7 +136,7 @@ secureServe(async (req: Request) => {
     if (new Set(ids).size !== ids.length) return reject("Duplicate guest.");
     const requestKey = typeof idempotency_key === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idempotency_key)
       ? idempotency_key.toLowerCase() : null;
-    if ((!save_draft || idempotency_key !== undefined) && !requestKey) return reject("Please reload the RSVP form and submit again.");
+    if (!requestKey) return reject("Please reload the RSVP form and submit again.");
     const normalised: Record<string, GuestRsvpPayload> = {};
     for (const [index, id] of guestIds.entries()) {
       const rsvp = normalizeRsvpAttendance(guest_responses[id]);
