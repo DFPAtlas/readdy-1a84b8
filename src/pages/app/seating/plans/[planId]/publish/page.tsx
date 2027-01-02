@@ -185,7 +185,7 @@ export default function SeatingPublishPage() {
       if (error || data?.plan?.id !== planId || data.plan.is_published !== publish ||
           (publish && !data.publication?.seating_plan_version_id)) {
         const reasons = ['Table capacity exceeded', 'Confirmed guests still need seats',
-          'Check assigned guests and tables', 'Duplicate seating assignments', 'Resolve critical conflicts first'];
+          'Check assigned guests and tables', 'Duplicate seating assignments', 'Resolve critical conflicts first', 'Resolve or configure hard seating rules before publishing'];
         setToast(reasons.includes(error?.message ?? '') ? error!.message : 'Could not confirm publication status. Refresh the plan and check access before retrying.');
         return;
       }
