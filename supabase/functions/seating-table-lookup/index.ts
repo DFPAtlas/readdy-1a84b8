@@ -3,7 +3,7 @@
 // that the couple shared. Reads run with the service role here so seating data is
 // never exposed to anonymous table access. Every miss looks the same, and failed
 // attempts are rate limited per browser fingerprint.
-import { publishedAssignments } from "../_shared/publishedSeating.ts";
+import { publishedDisplayAssignments } from "../_shared/publishedSeating.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { edgeGuestCorsHeaders, sha256Hex } from "../_shared/guestAccess.ts";
 import { lookupCodeHash, normaliseGuestName, normaliseLookupCode, seatingLookupSecret } from "../_shared/seatingLookup.ts";
@@ -57,7 +57,7 @@ secureServe(async (req: Request) => {
 
     const { data: version, error: versionError } = await db.from("seating_plan_versions").select("snapshot_data,version_number")
       .eq("id", publication.seating_plan_version_id).eq("wedding_id", wedding.id).eq("seating_plan_id", publication.seating_plan_id).maybeSingle();
-    const assignments = !versionError && version && Number(version.version_number) === Number(publication.publication_revision) ? publishedAssignments(version.snapshot_data) : null;
+    const assignments = !versionError && version && Number(version.version_number) === Number(publication.publication_revision) ? publishedDisplayAssignments(version.snapshot_data) : null;
     if (!assignments) return reply(unavailable);
     const { data: portal, error: portalError } = await db.from("guest_portal_settings").select("seating_emergency_disabled,seating_reveal_at").eq("wedding_id",wedding.id).maybeSingle();
     if (portalError || !portal || portal.seating_emergency_disabled || (portal.seating_reveal_at && !(Date.parse(portal.seating_reveal_at) <= Date.now()))) return reply(unavailable);
@@ -109,16 +109,8 @@ secureServe(async (req: Request) => {
 
     const assignment = assignments.find(a => a.guest_id === codeRow.guest_id);
     if (!assignment?.table_id || settings.reveal_table === false) return await notFound();
-    const { data: table } = await db.from("seating_tables").select("table_number,name")
-      .eq("id", assignment.table_id).eq("wedding_id", wedding.id).eq("plan_id", publication.seating_plan_id).is("archived_at", null).maybeSingle();
-    if (!table) return await notFound();
-    let seatLabel: string | null = null;
-    if (settings.reveal_seat !== false && assignment.seating_seat_id) {
-      const { data: seat } = await db.from("seating_seats").select("seat_label").eq("id", assignment.seating_seat_id)
-        .eq("wedding_id", wedding.id).eq("seating_plan_id", publication.seating_plan_id).eq("seating_table_id", assignment.table_id).maybeSingle();
-      if (!seat) return await notFound();
-      seatLabel = seat.seat_label || null;
-    }
+    const table = assignment.table;
+    const seatLabel = settings.reveal_seat !== false ? assignment.seat?.seat_label ?? null : null;
 
     await log("lookup_found", "found");
     return reply({

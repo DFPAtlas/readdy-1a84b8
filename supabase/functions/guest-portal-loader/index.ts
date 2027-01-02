@@ -1,7 +1,7 @@
 import { getWeddingFeatures } from '../_shared/requireEntitlement.ts';
 import { oneRelation } from "../_shared/relations.ts";
 import { canViewAlbum, isAssetVisibleToGuests } from "../_shared/galleryVisibility.ts";
-import { publishedAssignments } from "../_shared/publishedSeating.ts";
+import { publishedDisplayAssignments } from "../_shared/publishedSeating.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { edgeGuestCorsHeaders, resolveGuestCorsOrigin, sha256Hex, validGuestSessionSecret } from "../_shared/guestAccess.ts";
 import { secureServe } from "../_shared/httpSecurity.ts";
@@ -125,21 +125,15 @@ secureServe(async (req: Request) => {
         if (!(audience.emergency_disable === true) && (!revealAt || now >= new Date(revealAt))) {
           const { data: version, error: versionError } = await supabase.from("seating_plan_versions").select("snapshot_data,version_number")
             .eq("id", publication.seating_plan_version_id).eq("wedding_id", session.wedding_id).eq("seating_plan_id", publication.seating_plan_id).maybeSingle();
-          const assignments = !versionError && version && Number(version.version_number) === Number(publication.publication_revision) ? publishedAssignments(version.snapshot_data) : null;
+          const assignments = !versionError && version && Number(version.version_number) === Number(publication.publication_revision) ? publishedDisplayAssignments(version.snapshot_data) : null;
           const lookup = (publication.lookup_settings || {}) as Record<string, unknown>;
           const myAssignment = assignments?.find(a => guestIds.includes(a.guest_id));
           if (myAssignment && lookup.reveal_table !== false && audience.audience !== "none") {
             const { data: eligible } = await supabase.from("guests").select("id").eq("id", myAssignment.guest_id).eq("wedding_id",session.wedding_id).eq("status","active").neq("rsvp_status","declined").maybeSingle();
-            const { data: tableRow } = await supabase.from("seating_tables").select("id, table_number, name, shape, colour, capacity, zone").eq("id", myAssignment.table_id).eq("wedding_id",session.wedding_id).eq("plan_id", publication.seating_plan_id).is("archived_at",null).maybeSingle();
-            const table = eligible ? tableRow : null;
-            let seat = null;
-            if (table && myAssignment.seating_seat_id) {
-              const { data: seatRow } = await supabase.from("seating_seats").select("id,seat_label,seat_number").eq("id",myAssignment.seating_seat_id).eq("wedding_id",session.wedding_id).eq("seating_plan_id",publication.seating_plan_id).eq("seating_table_id",myAssignment.table_id).maybeSingle();
-              seat = seatRow;
-            }
-            // Old publication snapshots do not include immutable table metadata,
-            // room geometry or companion identities. Do not expose draft maps
-            // or live companions pending a full snapshot format.
+            const table = eligible ? myAssignment.table : null;
+            const seat = eligible ? myAssignment.seat : null;
+            // Room geometry and companions are not yet captured by this
+            // format; keep them hidden rather than using draft data.
             const showSeatNumbers = portalSettings?.show_seat_number !== false && lookup.reveal_seat !== false;
             const showCompanions = false, showCompanionSeatLabels = false, showRoomMap = false, showFloorPlanBg = false, showEntranceRoute = false;
             const companionFormat = "hidden", companions: Array<unknown> = [], mapData = null;

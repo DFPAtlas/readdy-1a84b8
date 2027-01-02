@@ -89,38 +89,47 @@ function NormalSeatingPlansPage() {
   useEffect(() => { fetchPlans(); }, [fetchPlans]);
 
   const handleAction = async (planId: string, action: string) => {
+    if (action === 'publish') {
+      navigate(`/app/seating/plans/${planId}/publish`);
+      return;
+    }
+    const selected = plans.find((plan) => plan.id === planId);
+    if (selected && (selected.is_published || selected.status === 'published') && ['working', 'final', 'review', 'archive', 'restore'].includes(action)) {
+      showToast('Disable the seating publication before changing its status.', 'error');
+      return;
+    }
     setActionLoading(planId);
     try {
       switch (action) {
         case 'working': {
-          await supabase.from('seating_plans').update({ is_working: false }).eq('wedding_id', weddingId).eq('is_working', true);
-          await supabase.from('seating_plans').update({ is_working: true, status: 'working' }).eq('id', planId);
+          const { error: clearError } = await supabase.from('seating_plans').update({ is_working: false }).eq('wedding_id', weddingId).eq('is_working', true);
+          if (clearError) throw clearError;
+          const { error: actionError } = await supabase.from('seating_plans').update({ is_working: true, status: 'working' }).eq('wedding_id', weddingId).eq('id', planId);
+          if (actionError) throw actionError;
           showToast('Set as working plan');
           break;
         }
         case 'final': {
-          await supabase.from('seating_plans').update({ is_final: true, status: 'final' }).eq('id', planId);
+          const { error: actionError } = await supabase.from('seating_plans').update({ is_final: true, status: 'final' }).eq('wedding_id', weddingId).eq('id', planId);
+          if (actionError) throw actionError;
           showToast('Marked as final');
           break;
         }
-        case 'publish': {
-          await supabase.from('seating_plans').update({ is_published: false }).eq('wedding_id', weddingId).eq('is_published', true);
-          await supabase.from('seating_plans').update({ is_published: true, status: 'published', published_at: new Date().toISOString() }).eq('id', planId);
-          showToast('Plan published');
-          break;
-        }
         case 'review': {
-          await supabase.from('seating_plans').update({ status: 'review' }).eq('id', planId);
+          const { error: actionError } = await supabase.from('seating_plans').update({ status: 'review' }).eq('wedding_id', weddingId).eq('id', planId);
+          if (actionError) throw actionError;
           showToast('Marked for review');
           break;
         }
         case 'archive': {
-          await supabase.from('seating_plans').update({ status: 'archived', archived_at: new Date().toISOString(), is_working: false, is_final: false, is_published: false }).eq('id', planId);
+          const { error: actionError } = await supabase.from('seating_plans').update({ status: 'archived', archived_at: new Date().toISOString(), is_working: false, is_final: false, is_published: false }).eq('wedding_id', weddingId).eq('id', planId);
+          if (actionError) throw actionError;
           showToast('Archived');
           break;
         }
         case 'restore': {
-          await supabase.from('seating_plans').update({ status: 'draft', archived_at: null }).eq('id', planId);
+          const { error: actionError } = await supabase.from('seating_plans').update({ status: 'draft', archived_at: null }).eq('wedding_id', weddingId).eq('id', planId);
+          if (actionError) throw actionError;
           showToast('Restored');
           break;
         }
@@ -237,17 +246,17 @@ function NormalSeatingPlansPage() {
                     <td className="py-2.5 px-3 text-xs text-foreground-500">{new Date(plan.updated_at).toLocaleDateString('en-GB')}</td>
                     <td className="py-2.5 px-3">
                       <div className="flex items-center justify-end gap-1">
-                        {plan.status !== 'archived' && !plan.is_working && (
+                        {plan.status !== 'archived' && plan.status !== 'published' && !plan.is_published && !plan.is_working && (
                           <button onClick={() => handleAction(plan.id, 'working')} disabled={actionLoading === plan.id} className="w-7 h-7 flex items-center justify-center rounded text-foreground-400 hover:text-primary-600 hover:bg-primary-50 cursor-pointer disabled:opacity-50" title="Set working"><i className="ri-edit-line" style={{ fontSize: '13px' }} /></button>
                         )}
-                        {plan.status === 'working' && (
+                        {plan.status === 'working' && !plan.is_published && (
                           <button onClick={() => handleAction(plan.id, 'review')} disabled={actionLoading === plan.id} className="w-7 h-7 flex items-center justify-center rounded text-foreground-400 hover:text-amber-600 hover:bg-amber-50 cursor-pointer disabled:opacity-50" title="Mark for review"><i className="ri-eye-line" style={{ fontSize: '13px' }} /></button>
                         )}
-                        {plan.status === 'review' && (
+                        {plan.status === 'review' && !plan.is_published && (
                           <button onClick={() => handleAction(plan.id, 'final')} disabled={actionLoading === plan.id} className="w-7 h-7 flex items-center justify-center rounded text-foreground-400 hover:text-emerald-600 hover:bg-emerald-50 cursor-pointer disabled:opacity-50" title="Mark final"><i className="ri-check-double-line" style={{ fontSize: '13px' }} /></button>
                         )}
-                        {plan.status !== 'published' && plan.status !== 'archived' && plan.status !== 'draft' && (
-                          <button onClick={() => handleAction(plan.id, 'publish')} disabled={actionLoading === plan.id} className="w-7 h-7 flex items-center justify-center rounded text-foreground-400 hover:text-accent-600 hover:bg-accent-50 cursor-pointer disabled:opacity-50" title="Publish"><i className="ri-send-plane-line" style={{ fontSize: '13px' }} /></button>
+                        {plan.status !== 'archived' && (
+                          <button onClick={() => handleAction(plan.id, 'publish')} disabled={actionLoading === plan.id} className="w-7 h-7 flex items-center justify-center rounded text-foreground-400 hover:text-accent-600 hover:bg-accent-50 cursor-pointer disabled:opacity-50" title={plan.is_published || plan.status === 'published' ? 'Manage publication' : 'Publish'}><i className="ri-send-plane-line" style={{ fontSize: '13px' }} /></button>
                         )}
                         <button onClick={() => handleAction(plan.id, 'duplicate')} disabled={actionLoading === plan.id} className="w-7 h-7 flex items-center justify-center rounded text-foreground-400 hover:text-accent-600 hover:bg-accent-50 cursor-pointer disabled:opacity-50" title="Duplicate"><i className="ri-file-copy-line" style={{ fontSize: '13px' }} /></button>
                         <button onClick={() => navigate(`/app/seating/plans/${plan.id}/settings`)} className="w-7 h-7 flex items-center justify-center rounded text-foreground-400 hover:text-foreground-600 hover:bg-background-100 cursor-pointer" title="Settings"><i className="ri-settings-3-line" style={{ fontSize: '13px' }} /></button>
@@ -255,7 +264,7 @@ function NormalSeatingPlansPage() {
                         {plan.status === 'archived' ? (
                           <button onClick={() => handleAction(plan.id, 'restore')} disabled={actionLoading === plan.id} className="w-7 h-7 flex items-center justify-center rounded text-foreground-400 hover:text-emerald-600 hover:bg-emerald-50 cursor-pointer disabled:opacity-50" title="Restore"><i className="ri-arrow-go-back-line" style={{ fontSize: '13px' }} /></button>
                         ) : (
-                          <button onClick={() => handleAction(plan.id, 'archive')} disabled={actionLoading === plan.id} className="w-7 h-7 flex items-center justify-center rounded text-foreground-400 hover:text-red-600 hover:bg-red-50 cursor-pointer disabled:opacity-50" title="Archive"><i className="ri-archive-line" style={{ fontSize: '13px' }} /></button>
+                          <button onClick={() => handleAction(plan.id, 'archive')} disabled={actionLoading === plan.id || plan.is_published || plan.status === 'published'} className="w-7 h-7 flex items-center justify-center rounded text-foreground-400 hover:text-red-600 hover:bg-red-50 cursor-pointer disabled:opacity-50" title="Archive"><i className="ri-archive-line" style={{ fontSize: '13px' }} /></button>
                         )}
                       </div>
                     </td>
