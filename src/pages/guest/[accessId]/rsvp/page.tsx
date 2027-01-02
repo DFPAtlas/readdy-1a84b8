@@ -1,3 +1,4 @@
+import { createRsvpRequestGuard } from '@/lib/rsvpRequestGuard';
 import { normalizeRsvpAttendance } from '@/lib/rsvpAttendance';
 import { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
@@ -36,6 +37,7 @@ function NormalRSVPPage() {
   const [activeGuestIdx, setActiveGuestIdx] = useState(0);
   const [forms, setForms] = useState<Record<string, GuestFormState>>({});
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'submitting' | 'error' | 'success'>('idle');
+  const requestGuard = useRef(createRsvpRequestGuard());
   const [serverError, setServerError] = useState('');
   const [submissionResult, setSubmissionResult] = useState<{ message: string; is_update: boolean; is_late: boolean } | null>(null);
 
@@ -239,6 +241,8 @@ function NormalRSVPPage() {
       }
     }
 
+    // React state alone cannot block two clicks in the same render.
+    if (!requestGuard.current.acquire()) return;
     setSubmitStatus('submitting');
     setServerError('');
     const sessionHash = accessId || '';
@@ -247,7 +251,7 @@ function NormalRSVPPage() {
     try {
       const dietaryText = buildDietaryText(gf);
       const accessibilityText = buildAccessibilityText(gf);
-      const payload = {
+      const basePayload = {
         session_hash: sessionHash,
         guest_responses: {
           [currentRecipient.guest_id]: normalizeRsvpAttendance({
@@ -297,13 +301,18 @@ function NormalRSVPPage() {
           }),
         },
         save_draft: saveDraft,
-        idempotency_key: saveDraft ? undefined : crypto.randomUUID(),
       };
+      // Hash the exact request in memory rather than retaining another copy of sensitive form fields.
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(basePayload)));
+      const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      const scope = currentRecipient.guest_id + (saveDraft ? ':draft' : ':final');
+      const payload = { ...basePayload, idempotency_key: requestGuard.current.keyFor(scope, fingerprint) };
 
       const res = await fetch(SUBMIT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const result = await res.json();
 
       if (res.ok && result.success) {
+        requestGuard.current.complete(scope);
         if (saveDraft) {
           clearDirty(currentRecipient.guest_id, savedVersion);
           setSubmitStatus('idle');
@@ -321,6 +330,8 @@ function NormalRSVPPage() {
     } catch {
       setSubmitStatus('error');
       setServerError('Could not submit. Please try again.');
+    } finally {
+      requestGuard.current.release();
     }
   }, [forms, currentRecipient, refresh, accessId, clearDirty, requireMealChoices, mealOptions, customQuestions]);
 
@@ -495,9 +506,9 @@ function NormalRSVPPage() {
               </button>
             ) : (
               <div className="flex items-center gap-2">
-                <button onClick={() => handleSubmit(true)} disabled={submitStatus === 'submitting'} className="px-4 py-2 rounded-lg border border-secondary-200 text-sm font-label text-foreground-600 hover:bg-background-50 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50">
+                {!hasSubmitted && <button onClick={() => handleSubmit(true)} disabled={submitStatus === 'submitting'} className="px-4 py-2 rounded-lg border border-secondary-200 text-sm font-label text-foreground-600 hover:bg-background-50 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50">
                   {submitStatus === 'submitting' ? <><i className="ri-loader-4-line animate-spin mr-1" />Saving...</> : 'Save draft'}
-                </button>
+                </button>}
                 <button onClick={() => handleSubmit(false)} disabled={submitStatus === 'submitting'} className="px-6 py-2.5 rounded-lg bg-primary-500 text-white text-sm font-label font-medium hover:bg-primary-600 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50">
                   {submitStatus === 'submitting' ? <><i className="ri-loader-4-line animate-spin mr-1.5" />Submitting...</> : <><i className="ri-check-double-line mr-1.5" />Submit RSVP</>}
                 </button>
