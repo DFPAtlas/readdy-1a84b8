@@ -55,7 +55,7 @@ begin
      or p_guest_responses is null or jsonb_typeof(p_guest_responses) <> 'object'
      or p_submitter is null or not (p_guest_responses ? p_submitter::text)
      or (select count(*) from jsonb_object_keys(p_guest_responses)) not between 1 and 50
-     or (not v_draft and p_request_key is null) then
+     or p_request_key is null then
     raise exception using errcode='P0001', message='RSVP_INVALID';
   end if;
   -- Resolve the invitation from the authenticated session, then serialise its writes.
@@ -80,6 +80,10 @@ begin
     select * into rec from public.invitation_recipients where wedding_id=w and invitation_id=i and guest_id=gid for update;
     if not found then raise exception using errcode='P0001',message='RSVP_FORBIDDEN'; end if;
   end loop;
+  ts := clock_timestamp();
+  if (s.expires_at is not null and s.expires_at <= ts) or (t.expires_at is not null and t.expires_at <= ts) then
+    raise exception using errcode='P0001',message='RSVP_SESSION';
+  end if;
   -- Historical mutable hashes are not proof that a previous write completed.
   if p_request_key is not null then
     k := encode(sha256(convert_to(w::text||':'||i::text||':'||p_request_key::text,'UTF8')),'hex');
