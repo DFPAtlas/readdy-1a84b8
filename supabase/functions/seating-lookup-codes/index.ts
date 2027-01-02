@@ -11,6 +11,7 @@ import {
   lookupCodeHash,
   seatingLookupSecret,
 } from "../_shared/seatingLookup.ts";
+import { publishedDisplayAssignments } from "../_shared/publishedSeating.ts";
 import { secureServe } from "../_shared/httpSecurity.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,31 +44,32 @@ secureServe(async (req: Request) => {
 
     const { data: wedding } = await db.from("weddings").select("slug").eq("id", weddingId).maybeSingle();
     const { data: publication } = await db.from("seating_publications")
-      .select("id, lookup_settings")
-      .eq("wedding_id", weddingId).eq("seating_plan_id", planId).eq("status", "published")
+      .select("id, seating_plan_version_id, publication_revision, lookup_settings, audience_settings")
+      .eq("wedding_id", weddingId).eq("seating_plan_id", planId).eq("status", "published").is("disabled_at", null)
       .order("published_at", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
       .limit(1).maybeSingle();
-    if (!publication || (publication.lookup_settings as Record<string, unknown> | null)?.mode !== "name_code") {
+    if (!publication || publication.lookup_settings?.mode !== "name_code" || publication.audience_settings?.allow_public_lookup !== true || publication.audience_settings?.emergency_disable === true || publication.lookup_settings?.reveal_table === false) {
       return reply({ enabled: false, codes: [] });
     }
 
     const secret = seatingLookupSecret((name) => Deno.env.get(name));
     if (!secret) return reply({ error: "Table lookup is not configured." }, 500);
 
-    const { data: assignments, error: assignErr } = await db.from("seating_assignments")
-      .select("guest_id, table_id, seat_label").eq("plan_id", planId).eq("wedding_id", weddingId);
-    if (assignErr) throw assignErr;
-    const seated = (assignments || []).filter((a) => a.guest_id && a.table_id);
-    const guestIds = [...new Set(seated.map((a) => a.guest_id as string))];
-    const tableIds = [...new Set(seated.map((a) => a.table_id as string))];
-
-    const [{ data: guests }, { data: tables }] = await Promise.all([
-      guestIds.length ? db.from("guests").select("id, full_name").in("id", guestIds).eq("wedding_id", weddingId) : Promise.resolve({ data: [] }),
-      tableIds.length ? db.from("seating_tables").select("id, table_number, name").in("id", tableIds) : Promise.resolve({ data: [] }),
-    ]);
-    const guestById = new Map((guests || []).map((g: { id: string; full_name: string }) => [g.id, g]));
-    const tableById = new Map((tables || []).map((t: { id: string; table_number: number | null; name: string | null }) => [t.id, t]));
+    const { data: version, error: versionError } = await db.from("seating_plan_versions")
+      .select("snapshot_data,version_number").eq("id", publication.seating_plan_version_id)
+      .eq("wedding_id", weddingId).eq("seating_plan_id", planId).maybeSingle();
+    const seated = !versionError && version && Number(version.version_number) === Number(publication.publication_revision)
+      ? publishedDisplayAssignments(version.snapshot_data) : null;
+    if (!seated) return reply({ error: "Republish the seating plan before issuing lookup codes." }, 409);
+    const snapshotGuestIds = seated.map(a => a.guest_id);
+    const { data: guests, error: guestError, count } = snapshotGuestIds.length
+      ? await db.from("guests").select("id, full_name", { count: "exact" }).in("id", snapshotGuestIds)
+        .eq("wedding_id", weddingId).eq("status", "active").neq("rsvp_status", "declined")
+      : { data: [], error: null, count: 0 };
+    if (guestError || !guests || count !== guests.length) throw Error("Incomplete eligible guest list");
+    const guestById = new Map(guests.map((g: { id: string; full_name: string }) => [g.id, g]));
+    const guestIds = [...guestById.keys()];
 
     const rows: Array<Record<string, unknown>> = [];
     const codes: Array<{ guest_name: string; table: string; seat_label: string | null; code: string }> = [];
@@ -79,11 +81,11 @@ secureServe(async (req: Request) => {
         wedding_id: weddingId, seating_plan_id: planId, publication_id: publication.id, guest_id: guest.id,
         code_hash: await lookupCodeHash(publication.id, code), status: "active", revoked_at: null,
       });
-      const table = tableById.get(a.table_id as string);
+      const table = a.table;
       codes.push({
         guest_name: guest.full_name,
         table: table ? (table.table_number ? `Table ${table.table_number}${table.name ? ` (${table.name})` : ""}` : table.name || "") : "",
-        seat_label: (a.seat_label as string | null) || null,
+        seat_label: publication.lookup_settings?.reveal_seat !== false ? a.seat?.seat_label ?? null : null,
         code: formatLookupCode(code),
       });
     }
@@ -92,9 +94,9 @@ secureServe(async (req: Request) => {
       const { error: upsertErr } = await db.from("seating_lookup_codes").upsert(rows, { onConflict: "publication_id,guest_id" });
       if (upsertErr) throw upsertErr;
     }
-    // Revoke codes for guests who have since been unseated.
+    // Revoke codes outside the immutable snapshot or for guests no longer eligible.
     let revoke = db.from("seating_lookup_codes").update({ status: "revoked", revoked_at: new Date().toISOString() })
-      .eq("publication_id", publication.id).eq("status", "active");
+      .eq("publication_id", publication.id).eq("wedding_id", weddingId).eq("seating_plan_id", planId).eq("status", "active");
     if (guestIds.length) revoke = revoke.not("guest_id", "in", `(${guestIds.join(",")})`);
     const { error: revokeErr } = await revoke;
     if (revokeErr) throw revokeErr;

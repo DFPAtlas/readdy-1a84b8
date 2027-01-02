@@ -71,6 +71,33 @@ export async function checkSeatingPublication(db, owner, viewer, wedding, otherW
     begin raise exception 'forced publication failure'; end; $$;
     create trigger qa_fail_publication before insert on public.seating_publications
       for each row execute function public.qa_fail_publication();`);
+  // A hard rule is authoritative even without a materialised conflict.
+  await query("insert into public.seating_assignments(wedding_id,plan_id,guest_id,table_id) values($1,$2,$3,$4)",[wedding,plan,pending,otherTable]);
+  const rule = await query("insert into public.seating_rules(wedding_id,seating_plan_id,name,rule_type,source_type,source_id,target_type,target_id,is_hard_constraint,status) values($1,$2,'QA pair','keep_together','guest',$3,'guest',$4,true,'active') returning id",[wedding,plan,guest,pending]);
+  await asUser(owner);
+  await assert.rejects(publish(), /Resolve or configure hard seating rules/);
+  await db.exec('reset role');
+  await query("update public.seating_rules set rule_type='keep_apart' where id=$1",[rule.id]);
+  await asUser(owner);
+  await assert.rejects(publish(), /forced publication failure/); // satisfied keep-apart passes the rule guard
+  await db.exec('reset role');
+  await query("update public.seating_tables set capacity=2 where id=$1",[table]);
+  await query("update public.seating_assignments set table_id=$1 where plan_id=$2 and guest_id=$3",[table,plan,pending]);
+  await asUser(owner);
+  await assert.rejects(publish(), /Resolve or configure hard seating rules/); // actual same-table keep-apart violation
+  await db.exec('reset role');
+  await query("update public.seating_assignments set table_id=$1 where plan_id=$2 and guest_id=$3",[otherTable,plan,pending]);
+  await query("update public.seating_tables set capacity=1 where id=$1",[table]);
+  await query("update public.seating_rules set rule_type='near_exit' where id=$1",[rule.id]);
+  await asUser(owner);
+  await assert.rejects(publish(), /Resolve or configure hard seating rules/);
+  await db.exec('reset role');
+  await query("update public.seating_rules set rule_type='keep_apart',source_id='00000000-0000-0000-0000-000000000000' where id=$1",[rule.id]);
+  await asUser(owner);
+  await assert.rejects(publish(), /Resolve or configure hard seating rules/);
+  await db.exec('reset role');
+  await query("delete from public.seating_rules where id=$1",[rule.id]);
+  await query("delete from public.seating_assignments where plan_id=$1 and guest_id=$2",[plan,pending]);
   await asUser(owner);
   await assert.rejects(publish(), /forced publication failure/);
   await db.exec('reset role; drop trigger qa_fail_publication on public.seating_publications; drop function public.qa_fail_publication()');
