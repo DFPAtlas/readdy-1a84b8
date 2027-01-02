@@ -29,7 +29,8 @@ export async function checkRsvpAtomicity(db, wedding, otherWedding) {
       (select rsvp_status from public.guests where id=$2) guest_status,
       (select attendance_status from public.rsvp_event_responses where invitation_id=$1 and guest_id=$2 limit 1) event_status,
       (select revision from public.rsvp_submissions where invitation_id=$1 limit 1) revision,
-      (select named_plus_one_guest_id from public.guests where id=$2) plus_one`,[invitation,guest]);
+      (select named_plus_one_guest_id from public.guests where id=$2) plus_one,
+      (select count(*)::int from public.guests where wedding_id=(select wedding_id from public.guests where id=$2) and full_name='RSVP fixture plus-one') plus_one_count`,[invitation,guest]);
   await db.exec('set role anon');
   await assert.rejects(rpc(a,accept),/permission denied/);
   await db.exec('reset role; set role authenticated');
@@ -79,6 +80,7 @@ export async function checkRsvpAtomicity(db, wedding, otherWedding) {
   assert.deepEqual(await snapshot(),changed);
   await assert.rejects(rpc(c,{[guest]:{...accept[guest],event_responses:[{event_id:otherGuest,attendance_status:'attending'}]}}),/RSVP_EVENT_FORBIDDEN/);
   await assert.rejects(rpc(null,accept),/RSVP_INVALID/);
+  await assert.rejects(rpc(null,accept,true),/RSVP_INVALID/);
   await db.query("update public.guest_portal_settings set allow_rsvp_updates=false where wedding_id=$1",[wedding]);
   await assert.rejects(rpc(c,accept),/RSVP_UPDATES_DISABLED/);
   assert.deepEqual(await rpc(b,decline),second);
@@ -94,6 +96,26 @@ export async function checkRsvpAtomicity(db, wedding, otherWedding) {
   await assert.rejects(rpc(c,accept),/RSVP_SESSION/);
   await assert.rejects(rpc(d,decline),/RSVP_SESSION/);
   assert.deepEqual(await snapshot(),changed);
+  // A new guest can save a draft, replay it, then finalise; drafts never
+  // change the guest's published attendance.
+  await db.exec('reset role');
+  const draftGuest=await gen(), draftInvite=await gen(), draftToken=await gen(), draftSession=await gen(), draftKey=await gen(), finalKey=await gen();
+  const draftHash='c'.repeat(64);
+  await db.query("insert into public.guests(id,wedding_id,full_name,status,rsvp_status) values($1,$2,'Draft fixture','active','pending')",[draftGuest,wedding]);
+  await db.query("insert into public.invitations(id,wedding_id,status) values($1,$2,'sent')",[draftInvite,wedding]);
+  await db.query("insert into public.invitation_recipients(wedding_id,invitation_id,guest_id,ceremony_included) values($1,$2,$3,true)",[wedding,draftInvite,draftGuest]);
+  await db.query("insert into public.invitation_access_tokens(id,wedding_id,invitation_id,token_hash,status) values($1,$2,$3,$4,'active')",[draftToken,wedding,draftInvite,'b'.repeat(64)]);
+  await db.query("insert into public.guest_access_sessions(id,wedding_id,invitation_id,access_token_id,session_hash,status) values($1,$2,$3,$4,$5,'active')",[draftSession,wedding,draftInvite,draftToken,draftHash]);
+  await db.exec('set role service_role');
+  const draftPayload=JSON.stringify({[draftGuest]:{response_status:'attending',ceremony_attending:true}});
+  const draftRpc=async (key,save) => (await one('select public.commit_guest_rsvp($1,$2,$3,$4,$5) as result',[draftHash,key,draftGuest,draftPayload,save])).result;
+  const saved=await draftRpc(draftKey,true);
+  assert.deepEqual(await draftRpc(draftKey,true),saved);
+  assert.equal((await one('select rsvp_status from public.guests where id=$1',[draftGuest])).rsvp_status,'pending');
+  assert.equal((await one('select count(*)::int n from public.rsvp_response_revisions where invitation_id=$1',[draftInvite])).n,0);
+  await draftRpc(finalKey,false);
+  assert.equal((await one('select rsvp_status from public.guests where id=$1',[draftGuest])).rsvp_status,'accepted');
+  assert.equal((await one('select count(*)::int n from public.rsvp_commit_receipts where invitation_id=$1',[draftInvite])).n,2);
   await db.exec('reset role');
   console.log('Atomic RSVP receipt, replay, rollback, access and natural-key tests passed.');
 }
