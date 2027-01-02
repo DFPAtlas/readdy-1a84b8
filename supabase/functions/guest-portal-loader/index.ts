@@ -4,6 +4,7 @@ import { canViewAlbum, isAssetVisibleToGuests } from "../_shared/galleryVisibili
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { edgeGuestCorsHeaders, resolveGuestCorsOrigin, sha256Hex, validGuestSessionSecret } from "../_shared/guestAccess.ts";
 import { secureServe } from "../_shared/httpSecurity.ts";
+import { isInvitationSessionAllowed } from "../_shared/invitationSessionStatus.ts";
 
 
 
@@ -63,12 +64,15 @@ secureServe(async (req: Request) => {
     if (!wedding) return new Response(JSON.stringify({ valid: false, error: "session_invalid" }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     const { data: invitation } = await supabase.from("invitations").select("id, formal_recipient_name, informal_greeting, invitation_type, rsvp_deadline, status, template:invitation_templates(id, name, style_preset, header_text, body_text, closing_text, footer_text)").eq("id", session.invitation_id).eq("wedding_id", session.wedding_id).maybeSingle();
+    // A previously issued session must not outlive cancellation or archival.
+    if (!isInvitationSessionAllowed(invitation?.status)) return new Response(JSON.stringify({ valid: false, error: "session_invalid" }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     if (!invitation) return new Response(JSON.stringify({ valid: false, error: "session_invalid" }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     const { data: recipients } = await supabase.from("invitation_recipients").select("guest_id, guest:guests(id, full_name, preferred_name, household_id, plus_one_allowed, plus_one_name, plus_one_status, named_plus_one_guest_id, approved_additional_children, age_band, child_notes), recipient_role, ceremony_included, reception_included, evening_included, welcome_event_included, day_after_event_included, plus_one_allowed").eq("invitation_id", session.invitation_id).eq("wedding_id", session.wedding_id);
 
     const features = await getWeddingFeatures(supabase, session.wedding_id);
-    const { data: portalSettings } = await supabase.from("guest_portal_settings").select("*").eq("wedding_id", session.wedding_id).maybeSingle();
+    const { data: portalSettings, error: portalSettingsError } = await supabase.from("guest_portal_settings").select("*").eq("wedding_id", session.wedding_id).maybeSingle();
+    if (portalSettingsError) return new Response(JSON.stringify({ valid: false, error: "unavailable" }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     if (portalSettings?.portal_closes_at && new Date() >= new Date(portalSettings.portal_closes_at)) return new Response(JSON.stringify({ valid: false, error: "portal_closed" }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     if (portalSettings && portalSettings.portal_enabled === false) return new Response(JSON.stringify({ valid: false, error: "portal_disabled" }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
