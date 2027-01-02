@@ -1,5 +1,5 @@
 import { normalizeRsvpAttendance } from '@/lib/rsvpAttendance';
-import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { useRsvpNavigationGuard } from '@/hooks/useRsvpNavigationGuard';
 import { useDemoDataSafe } from '@/demo/useDemoDataSafe';
@@ -94,8 +94,10 @@ function NormalRSVPPage() {
   const currentRecipient = recipients[activeGuestIdx] || recipients[0];
   const basePath = `/guest/${accessId}`;
 
-  // Initialise forms from existing RSVP data
-  useEffect(() => {
+  // Initialise before the first browser paint. Avoid a one-frame short loading
+  // panel that moves the RSVP content/footer after the actual form appears.
+  // Existing edits are still retained by the missing-only merge below.
+  useLayoutEffect(() => {
     if (recipients.length === 0) return;
     const initial: Record<string, GuestFormState> = {};
     recipients.forEach((r) => {

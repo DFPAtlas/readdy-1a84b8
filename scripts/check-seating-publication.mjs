@@ -25,6 +25,26 @@ export async function checkSeatingPublication(db, owner, viewer, wedding, otherW
   await db.exec('reset role');
   await query('update public.seating_tables set capacity=1 where id=$1',[table]);
   const pending = (await query("insert into public.guests(wedding_id,full_name,status,rsvp_status) values($1,'Pending QA','active','pending') returning id",[wedding])).id;
+  // Concrete seats must match the assignment's table and cannot be blocked,
+  // removed, reserved-empty or shared by two different guests.
+  const otherTable = (await query("insert into public.seating_tables(wedding_id,plan_id,capacity) values($1,$2,1) returning id",[wedding,plan])).id;
+  const seat = (await query("insert into public.seating_seats(wedding_id,seating_plan_id,seating_table_id,seat_status,seat_type) values($1,$2,$3,'available','standard') returning id",[wedding,plan,otherTable])).id;
+  await query("update public.seating_assignments set seating_seat_id=$1 where plan_id=$2 and guest_id=$3",[seat,plan,guest]);
+  await asUser(owner);
+  await assert.rejects(publish(), /seat scope and availability/);
+  await db.exec('reset role');
+  await query("update public.seating_seats set seating_table_id=$1,seat_status='blocked' where id=$2",[table,seat]);
+  await asUser(owner);
+  await assert.rejects(publish(), /seat scope and availability/);
+  await db.exec('reset role');
+  await query("update public.seating_seats set seat_status='available',seat_type='reserved_empty' where id=$1",[seat]);
+  await asUser(owner);
+  await assert.rejects(publish(), /seat scope and availability/);
+  await db.exec('reset role');
+  await query("update public.seating_seats set seat_type='standard' where id=$1",[seat]);
+  // The existing occupied_seat_unique index rejects duplicates even before
+  // publication; keep the publication check as defence in depth.
+  await assert.rejects(query("insert into public.seating_assignments(wedding_id,plan_id,guest_id,table_id,seating_seat_id) values($1,$2,$3,$4,$5) returning id",[wedding,plan,pending,table,seat]), /occupied_seat_unique/);
   await db.exec(`create function public.qa_fail_publication() returns trigger language plpgsql as $$
     begin raise exception 'forced publication failure'; end; $$;
     create trigger qa_fail_publication before insert on public.seating_publications
