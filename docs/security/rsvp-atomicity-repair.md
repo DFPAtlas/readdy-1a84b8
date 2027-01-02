@@ -1,0 +1,20 @@
+# RSVP atomicity and duplicate protection (draft, not deployed)
+
+## Implemented
+- A single service-role-only, SECURITY INVOKER PostgreSQL RPC, commit_guest_rsvp, performs all RSVP mutations and the durable receipt insert in one transaction. No legacy REST write fallback.
+- Lock the invitation, session, token, guest and recipient rows; revalidate current tenant membership, session and token expiry/status, portal policy, event/audience, meal, child and plus-one restrictions. Guest and invitation IDs are derived/validated under lock.
+- Natural-key NOT NULL and unique indexes protect submission, response, revision, event response, custom answer and invitation recipient rows. Unique linked plus-one guard. Live read-only preflight found zero null keys or duplicate groups; rerun before live migration. Migration fails rather than deleting or merging existing records.
+- Append-only receipt scoped to wedding, invitation and hashed request UUID; compare canonical JSONB payload hash including submitter and draft mode. Same key/same payload returns original result even after an amendment; different payload returns conflict. Service role only SELECT/INSERT on receipts; no raw token or payload stored. Invitation/wedding deletion cascades receipts as part of lifecycle. Historical mutable hashes are not treated as successful receipts.
+- Browser single-flight and exact-request retry key, now for both drafts and final submissions. Old clients without keys must reload. Drafts after a committed response are rejected so they cannot overwrite actual attendance; submit a formal amendment instead. A distinct key is a legitimate new amendment, not automatically a duplicate.
+- Structured requirements preserved, custom answers written using actual schema (invitation_id; not nonexistent guest_id/updated_at columns). Empty answer/event arrays explicitly clear old unlocked rows. Declines clear event flags, plus-one confirmation and child counts on the responding guest. Existing separately invited plus-one guest status is not automatically changed without that person's response.
+
+## Verification
+- Local PGlite test using schema-only production column metadata: acceptance, reject cross-tenant and revoked link, replay/conflict, old receipt replay after amendments, plus-one dedup, draft/finalisation, unique response constraint, receipt update denial, injected final receipt failure both on initial and amendment (rollback all earlier writes) PASS.
+- Full repo database and Edge checks run in CI. New disposable PostgreSQL 17 CI service tests two overlapping sessions (same key then distinct keys). These tests are not production writes; real concurrent test remains pending CI.
+- Recheck dashboard and seating figures with Wedding B QA owner and a newly authorised temporary Robin Test link after deployment; restore baseline and revoke only the temporary link.
+
+## Cutover
+1. Require all PR checks to pass including overlapping-connection test; review and merge; bring branch current with main. No new hosted database needed.
+2. Confirm a Readdy version containing keyed draft/final form and all merged fixes. Publish verified compatible frontend before requiring keys from old cached draft clients. Avoid concurrent RSVP traffic during coordinated migration/Edge rollout; request explicit maintenance/cutover approval. No undocumented production mutation.
+3. Re-run read-only null/duplicate preflight; apply migration as reviewed, confirm unique indexes and receipt table access/grants/RLS. Deploy exact merged submit-rsvp Edge Function with its existing JWT/CORS configuration; verify RPC implementation and HTTP behaviour. Do not revert to the old multi-write function while new receipts are active; if outage occurs, fail closed and repair forward.
+4. Run live controlled QA accept/decline/replay, cross-tenant denial, dashboard/seating reconciliation and link revocation; fault injection only on isolated databases. Older keys from before the repair cannot be reconstructed from the historical single mutable hash.

@@ -1,3 +1,4 @@
+import { checkRsvpAtomicity } from './check-rsvp-atomicity.mjs';
 import { checkTaskVisibility } from './check-task-visibility.mjs';
 import { checkSeatingPublication } from './check-seating-publication.mjs';
 import { checkEntitlements } from './check-entitlements.mjs';
@@ -89,6 +90,8 @@ create or replace function net.http_post(url text, body jsonb default '{}', para
   );
   // The baseline harness grants table access after migrations; retain the actual timeline column ACL in this simulation.
   await db.exec("revoke select on public.wedding_timeline_items from public, anon, authenticated; grant select (id,wedding_id,timeline_date,title,category,start_at,end_at,duration_min,description,location,wedding_event_id,supplier_id,assigned_user_id,responsible_contact,shared_notes,visibility,status,priority,sort_order,created_at,updated_at) on public.wedding_timeline_items to authenticated;");
+  // Match the production receipt ACL after the generic harness grants.
+  await db.exec("revoke all on public.rsvp_commit_receipts from public, anon, authenticated, service_role; grant select, insert on public.rsvp_commit_receipts to service_role;");
   const owner = "10000000-0000-4000-8000-000000000001",
     viewer = "10000000-0000-4000-8000-000000000002",
     stranger = "10000000-0000-4000-8000-000000000003";
@@ -452,6 +455,7 @@ create or replace function net.http_post(url text, body jsonb default '{}', para
     "New weddings start private",
   );
   await checkEntitlements(db, owner, wedding, otherWedding);
+  await checkRsvpAtomicity(db, wedding, otherWedding);
   await db.close();
   console.log("Database migration and access boundary checks passed.");
 }
