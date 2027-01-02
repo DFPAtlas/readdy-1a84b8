@@ -42,11 +42,9 @@ export async function checkSeatingPublication(db, owner, viewer, wedding, otherW
   await assert.rejects(publish(), /seat scope and availability/);
   await db.exec('reset role');
   await query("update public.seating_seats set seat_type='standard' where id=$1",[seat]);
-  const duplicate = (await query("insert into public.seating_assignments(wedding_id,plan_id,guest_id,table_id,seating_seat_id) values($1,$2,$3,$4,$5) returning id",[wedding,plan,pending,table,seat])).id;
-  await asUser(owner);
-  await assert.rejects(publish(), /Duplicate concrete seat/);
-  await db.exec('reset role');
-  await query("delete from public.seating_assignments where id=$1",[duplicate]);
+  // The existing occupied_seat_unique index rejects duplicates even before
+  // publication; keep the publication check as defence in depth.
+  await assert.rejects(query("insert into public.seating_assignments(wedding_id,plan_id,guest_id,table_id,seating_seat_id) values($1,$2,$3,$4,$5) returning id",[wedding,plan,pending,table,seat]), /occupied_seat_unique/);
   await db.exec(`create function public.qa_fail_publication() returns trigger language plpgsql as $$
     begin raise exception 'forced publication failure'; end; $$;
     create trigger qa_fail_publication before insert on public.seating_publications
