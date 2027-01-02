@@ -23,7 +23,7 @@ export async function checkTaskVisibility(db, owner, viewer, stranger, wedding, 
     await db.query("insert into public.wedora_subscriptions(wedding_id,user_id,plan_key,status,stripe_subscription_id,current_period_end) values($1,$2,'luxury','active','sub_task_other_fixture',now()+interval '1 month')", [otherWedding, stranger]);
     await db.query("insert into public.wedding_tasks(wedding_id,title,visibility,created_by) values($1,'other-wedding','public',$2)", [otherWedding, stranger]);
     for (const visibility of ['private','collaborator','guest']) {
-      await db.query("insert into public.wedding_timeline_items(wedding_id,title,visibility) values($1,$2,$2)", [wedding, visibility]);
+      await db.query("insert into public.wedding_timeline_items(wedding_id,title,visibility,internal_notes) values($1,$2,$2,'fixture private note')", [wedding, visibility]);
     }
     const asUser = async (id) => {
       await db.exec('reset role; set local role authenticated');
@@ -39,17 +39,22 @@ export async function checkTaskVisibility(db, owner, viewer, stranger, wedding, 
     };
     await asUser(owner);
     await check(fixtures.map(f=>f[0]), ['private','collaborator','guest']);
+    assert.equal((await db.query("select count(*)::int as n from public.get_wedding_timeline_internal_notes($1) where internal_notes='fixture private note'",[wedding])).rows[0].n,3);
+    assert.equal((await db.query("select has_column_privilege(current_user,'public.wedding_timeline_items','internal_notes','select') as allowed")).rows[0].allowed,false);
     await asUser(viewer);
     const shared = ['public-owner','private-assigned','private-created'];
     await check(shared, ['guest']);
+    assert.equal((await db.query("select count(*)::int as n from public.get_wedding_timeline_internal_notes($1)",[wedding])).rows[0].n,0);
     assert.equal((await db.query("update public.wedding_tasks set title='forbidden' where wedding_id=$1 and title='public-owner' returning id",[wedding])).rows.length,0);
     await db.exec('reset role');
     await db.query("update public.wedding_members set role='collaborator' where wedding_id=$1 and user_id=$2",[wedding,viewer]);
     await asUser(viewer);
     await check(shared, ['collaborator','guest']);
+    assert.equal((await db.query("select count(*)::int as n from public.get_wedding_timeline_internal_notes($1)",[wedding])).rows[0].n,0);
     assert.equal((await db.query("update public.wedding_tasks set title='forbidden' where wedding_id=$1 and title='private-owner' returning id",[wedding])).rows.length,0);
     await asUser(stranger);
     await check([], []);
+    assert.equal((await db.query("select count(*)::int as n from public.get_wedding_timeline_internal_notes($1)",[wedding])).rows[0].n,0);
     console.log('Task/checklist/activity and timeline visibility checks passed');
   } finally {
     await db.exec('rollback; reset role');

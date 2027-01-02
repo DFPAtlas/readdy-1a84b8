@@ -87,6 +87,8 @@ create or replace function net.http_post(url text, body jsonb default '{}', para
     // Mirror Supabase: API roles can reach storage.objects, and RLS decides what they may do.
     "grant usage on schema public,auth,storage to authenticated,anon,service_role; grant select,insert,update,delete on all tables in schema public to authenticated,anon,service_role; grant select,insert,update,delete on storage.objects to authenticated,anon,service_role;",
   );
+  // The baseline harness grants table access after migrations; retain the actual timeline column ACL in this simulation.
+  await db.exec("revoke select on public.wedding_timeline_items from public, anon, authenticated");
   const owner = "10000000-0000-4000-8000-000000000001",
     viewer = "10000000-0000-4000-8000-000000000002",
     stranger = "10000000-0000-4000-8000-000000000003";
