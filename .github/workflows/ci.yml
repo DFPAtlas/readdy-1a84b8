@@ -43,6 +43,19 @@ jobs:
     name: Database journeys and Edge Function types
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: rsvp_ci
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rsvp_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,6 +64,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:database
+      - name: Run concurrent RSVP commits on disposable PostgreSQL
+        env:
+          RSVP_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/rsvp_ci
+        run: |
+          command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+          node scripts/check-rsvp-concurrency.mjs
       - run: npm run check:edge
   browser:
     name: Production browser smoke tests
