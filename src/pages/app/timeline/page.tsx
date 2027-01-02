@@ -645,12 +645,28 @@ function NormalTimelinePage() {
   const load = useCallback(async () => {
     const generation = ++loadGeneration.current;
     if (!weddingId) { setItems([]); setLoading(false); return; }
-    const { data, error } = await supabase.from('wedding_timeline_items').select('*').eq('wedding_id', weddingId).order('start_at');
+    const { data, error } = await supabase.from('wedding_timeline_items').select('id,wedding_id,timeline_date,title,category,start_at,end_at,duration_min,description,location,wedding_event_id,supplier_id,assigned_user_id,responsible_contact,shared_notes,visibility,status,priority,sort_order,created_at,updated_at').eq('wedding_id', weddingId).order('start_at');
     if (generation !== loadGeneration.current) return;
-    if (error) setMessage('Your timeline could not be loaded. Please retry.');
-    else setItems((data || []) as TimelineItem[]);
+    if (error) {
+      setItems([]); setMessage('Your timeline could not be loaded. Please retry.'); setLoading(false); return;
+    }
+    const notes = new Map<string, string | null>();
+    if (permissions.canManageTimeline) {
+      const response = await supabase.rpc('get_wedding_timeline_internal_notes', { p_wedding_id: weddingId });
+      if (generation !== loadGeneration.current) return;
+      if (response.error || !Array.isArray(response.data)) {
+        setItems([]); setMessage('Organiser notes could not be loaded. Please retry before editing.'); setLoading(false); return;
+      }
+      for (const note of response.data as { id: string; internal_notes: string | null }[]) notes.set(note.id, note.internal_notes);
+      // If access changed or records changed during the separate read, fail closed
+      // rather than letting the editor overwrite notes that were not loaded.
+      if ((data || []).some(item => !notes.has(item.id))) {
+        setItems([]); setMessage('Timeline access or data changed. Please retry before editing.'); setLoading(false); return;
+      }
+    }
+    setItems((data || []).map(item => ({ ...item, internal_notes: notes.get(item.id) ?? null })) as TimelineItem[]);
     setLoading(false);
-  }, [weddingId]);
+  }, [weddingId, permissions.canManageTimeline]);
   useEffect(() => {
     setItems([]); setMessage(''); setLoading(true); load();
     // Bumping the counter on cleanup cancels any load still in flight (not a DOM ref).
