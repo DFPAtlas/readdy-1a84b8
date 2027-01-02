@@ -305,14 +305,14 @@ function NormalRSVPPage() {
       // Hash the exact request in memory rather than retaining another copy of sensitive form fields.
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(basePayload)));
       const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-      const scope = currentRecipient.guest_id;
-      const payload = { ...basePayload, idempotency_key: saveDraft ? undefined : requestGuard.current.keyFor(scope, fingerprint) };
+      const scope = currentRecipient.guest_id + (saveDraft ? ':draft' : ':final');
+      const payload = { ...basePayload, idempotency_key: requestGuard.current.keyFor(scope, fingerprint) };
 
       const res = await fetch(SUBMIT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const result = await res.json();
 
       if (res.ok && result.success) {
-        if (!saveDraft) requestGuard.current.complete(scope);
+        requestGuard.current.complete(scope);
         if (saveDraft) {
           clearDirty(currentRecipient.guest_id, savedVersion);
           setSubmitStatus('idle');
@@ -506,9 +506,9 @@ function NormalRSVPPage() {
               </button>
             ) : (
               <div className="flex items-center gap-2">
-                <button onClick={() => handleSubmit(true)} disabled={submitStatus === 'submitting'} className="px-4 py-2 rounded-lg border border-secondary-200 text-sm font-label text-foreground-600 hover:bg-background-50 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50">
+                {!hasSubmitted && <button onClick={() => handleSubmit(true)} disabled={submitStatus === 'submitting'} className="px-4 py-2 rounded-lg border border-secondary-200 text-sm font-label text-foreground-600 hover:bg-background-50 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50">
                   {submitStatus === 'submitting' ? <><i className="ri-loader-4-line animate-spin mr-1" />Saving...</> : 'Save draft'}
-                </button>
+                </button>}
                 <button onClick={() => handleSubmit(false)} disabled={submitStatus === 'submitting'} className="px-6 py-2.5 rounded-lg bg-primary-500 text-white text-sm font-label font-medium hover:bg-primary-600 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50">
                   {submitStatus === 'submitting' ? <><i className="ri-loader-4-line animate-spin mr-1.5" />Submitting...</> : <><i className="ri-check-double-line mr-1.5" />Submit RSVP</>}
                 </button>
