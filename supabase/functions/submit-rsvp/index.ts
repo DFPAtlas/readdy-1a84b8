@@ -541,7 +541,7 @@ secureServe(async (req: Request) => {
         if (sa.mobility_transport) accParts.push('Mobility/transport assistance');
         if (sa.other_notes) accParts.push(sa.other_notes);
         if (accParts.length > 0) {
-          await supabase.from("rsvp_responses").update({ accessibility_notes: accParts.join('; ') }).eq("id", responseId);
+          await supabase.from("rsvp_responses").update({ accessibility_notes: accParts.join('; ') }).eq("id", responseId).eq("wedding_id", weddingId).throwOnError();
         }
       }
 
@@ -617,7 +617,7 @@ secureServe(async (req: Request) => {
             if (newPlusOne) {
               await supabase.from("guests")
                 .update({ plus_one_name: rsvp.plus_one_name.trim(), plus_one_status: "confirmed", named_plus_one_guest_id: newPlusOne.id, updated_at: new Date().toISOString() })
-                .eq("id", gId);
+                .eq("id", gId).eq("wedding_id", weddingId).select("id").single().throwOnError();
 
               await supabase.from("invitation_recipients").insert({
                 wedding_id: weddingId,
