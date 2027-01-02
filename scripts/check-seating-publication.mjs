@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { publishedDisplayAssignments } from '../supabase/functions/_shared/publishedSeating.ts';
 
 // Runs only in the disposable PGlite database created by check-database.
 export async function checkSeatingPublication(db, owner, viewer, wedding, otherWedding) {
@@ -58,9 +59,27 @@ export async function checkSeatingPublication(db, owner, viewer, wedding, otherW
   await asUser(owner);
   const { result } = await publish();
   assert.equal(result.plan.is_published,true);
-  const version = await query('select id from public.seating_plan_versions where seating_plan_id=$1',[plan]);
+  const version = await query('select id, snapshot_data from public.seating_plan_versions where seating_plan_id=$1',[plan]);
   assert.equal(result.publication.seating_plan_version_id, version.id);
   assert.equal(result.publication.lookup_settings.mode,'secure_portal');
+  const snap = JSON.parse(version.snapshot_data);
+  assert.equal(snap.snapshot_version, 2);
+  assert.equal(snap.assignments[0].table.id, table);
+  assert.equal(snap.assignments[0].seat.id, seat);
+  assert.equal(publishedDisplayAssignments(version.snapshot_data)[0].table.id, table);
+  assert.equal(publishedDisplayAssignments({...snap, snapshot_version:1}), null);
+  assert.equal(publishedDisplayAssignments({...snap, assignments:[snap.assignments[0],snap.assignments[0]]}), null);
+  assert.equal(publishedDisplayAssignments({...snap, assignments:[{...snap.assignments[0], seat:null}]}), null);
+  assert.equal(publishedDisplayAssignments({...snap, assignments:[{...snap.assignments[0], table:{...snap.assignments[0].table,id:seat}}]}), null);
+  assert.equal(publishedDisplayAssignments({...snap, assignments:[{...snap.assignments[0], seat_id:null,seat:null}]})[0].seat, null);
+
+  await db.exec('reset role');
+  await query("update public.seating_tables set name='Renamed draft table' where id=$1",[table]);
+  await query("update public.seating_seats set seat_label='Changed draft seat' where id=$1",[seat]);
+  assert.equal((await query("select snapshot_data from public.seating_plan_versions where id=$1",[version.id])).snapshot_data,version.snapshot_data);
+  await assert.rejects(query("update public.seating_plan_versions set snapshot_data='{}' where id=$1",[version.id]), /snapshot is immutable/);
+  await asUser(owner);
+
   await assert.rejects(publish(), /Reload/);
   await assert.rejects(publish(wedding,2), /already published/);
   const off = await disable(2,result.publication.id);
