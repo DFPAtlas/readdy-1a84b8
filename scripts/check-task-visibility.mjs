@@ -19,7 +19,9 @@ export async function checkTaskVisibility(db, owner, viewer, stranger, wedding, 
       await db.query("insert into public.wedding_task_items(wedding_id,task_id,content) values($1,$2,$3)", [wedding,id,title]);
       await db.query("insert into public.task_activity_log(wedding_id,task_id,action) values($1,$2,$3)", [wedding,id,'fixture-'+title]);
     }
-    await db.query("insert into public.wedding_tasks(wedding_id,title,visibility,created_by) values($1,'other-wedding','public',$2)", [otherWedding, owner]);
+    // The second wedding also requires a paid plan before seeded task writes.
+    await db.query("insert into public.wedora_subscriptions(wedding_id,user_id,plan_key,status,stripe_subscription_id,current_period_end) values($1,$2,'luxury','active','sub_task_other_fixture',now()+interval '1 month')", [otherWedding, stranger]);
+    await db.query("insert into public.wedding_tasks(wedding_id,title,visibility,created_by) values($1,'other-wedding','public',$2)", [otherWedding, stranger]);
     for (const visibility of ['private','collaborator','guest']) {
       await db.query("insert into public.wedding_timeline_items(wedding_id,title,visibility) values($1,$2,$2)", [wedding, visibility]);
     }
