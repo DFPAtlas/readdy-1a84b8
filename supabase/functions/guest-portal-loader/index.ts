@@ -1,6 +1,7 @@
 import { getWeddingFeatures } from '../_shared/requireEntitlement.ts';
 import { oneRelation } from "../_shared/relations.ts";
 import { canViewAlbum, isAssetVisibleToGuests } from "../_shared/galleryVisibility.ts";
+import { publishedAssignments } from "../_shared/publishedSeating.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { edgeGuestCorsHeaders, resolveGuestCorsOrigin, sha256Hex, validGuestSessionSecret } from "../_shared/guestAccess.ts";
 import { secureServe } from "../_shared/httpSecurity.ts";
@@ -26,14 +27,6 @@ function isEventVisibleToGuest(visibility: string, revealAt: string | null, even
   }
 }
 
-function formatCompanionName(guest: { full_name: string; preferred_name: string | null }, format: string): string {
-  switch (format) {
-    case "first_names_only": return guest.preferred_name || guest.full_name.split(" ")[0] || guest.full_name;
-    case "preferred_names": return guest.preferred_name || guest.full_name;
-    case "full_names":
-    default: return guest.full_name;
-  }
-}
 
 secureServe(async (req: Request) => {
   const corsHeaders = edgeGuestCorsHeaders(req);
@@ -130,46 +123,27 @@ secureServe(async (req: Request) => {
         const audience = (publication.audience_settings || {}) as Record<string, unknown>;
         const revealAt = audience.reveal_at as string | null;
         if (!(audience.emergency_disable === true) && (!revealAt || now >= new Date(revealAt))) {
-          const { data: assignments } = await supabase.from("seating_assignments").select("table_id, seating_seat_id, guest_id").eq("plan_id", publication.seating_plan_id).in("guest_id", guestIds);
-          const myAssignment = assignments?.find((a) => guestIds.includes(a.guest_id));
-          if (myAssignment) {
-            const { data: table } = await supabase.from("seating_tables").select("id, table_number, name, shape, colour, capacity, zone").eq("id", myAssignment.table_id).maybeSingle();
+          const { data: version, error: versionError } = await supabase.from("seating_plan_versions").select("snapshot_data,version_number")
+            .eq("id", publication.seating_plan_version_id).eq("wedding_id", session.wedding_id).eq("seating_plan_id", publication.seating_plan_id).maybeSingle();
+          const assignments = !versionError && version && Number(version.version_number) === Number(publication.publication_revision) ? publishedAssignments(version.snapshot_data) : null;
+          const lookup = (publication.lookup_settings || {}) as Record<string, unknown>;
+          const myAssignment = assignments?.find(a => guestIds.includes(a.guest_id));
+          if (myAssignment && lookup.reveal_table !== false && audience.audience !== "none") {
+            const { data: eligible } = await supabase.from("guests").select("id").eq("id", myAssignment.guest_id).eq("wedding_id",session.wedding_id).eq("status","active").neq("rsvp_status","declined").maybeSingle();
+            const { data: tableRow } = await supabase.from("seating_tables").select("id, table_number, name, shape, colour, capacity, zone").eq("id", myAssignment.table_id).eq("wedding_id",session.wedding_id).eq("plan_id", publication.seating_plan_id).is("archived_at",null).maybeSingle();
+            const table = eligible ? tableRow : null;
             let seat = null;
-            if (myAssignment.seating_seat_id) { const { data: seatRow } = await supabase.from("seating_seats").select("id, seat_label, seat_number").eq("id", myAssignment.seating_seat_id).maybeSingle(); seat = seatRow; }
-            const showSeatNumbers = portalSettings?.show_seat_number !== false;
-            const showCompanions = portalSettings?.show_table_companions === true;
-            const companionFormat = (portalSettings?.companion_name_format as string) || "full_names";
-            const showCompanionSeatLabels = portalSettings?.show_companion_seat_labels === true;
-            const showRoomMap = portalSettings?.show_room_map !== false;
-            const showFloorPlanBg = portalSettings?.show_floor_plan_background === true;
-            const showEntranceRoute = portalSettings?.show_entrance_route === true;
-            const companions: Array<{ full_name: string; preferred_name: string | null; display_name: string; seat_label: string | null }> = [];
-            if (showCompanions && table && companionFormat !== "hidden") {
-              const { data: tableAssignments } = await supabase.from("seating_assignments").select("guest_id, seating_seat_id, guest:guests!inner(id, full_name, preferred_name)").eq("plan_id", publication.seating_plan_id).eq("table_id", myAssignment.table_id);
-              for (const ta of (tableAssignments || [])) {
-                const taGuest = oneRelation(ta.guest);
-                if (!taGuest) continue;
-                if (ta.guest_id === myAssignment.guest_id) continue;
-                let cl: string | null = null;
-                if (showCompanionSeatLabels && ta.seating_seat_id) { const { data: cs } = await supabase.from("seating_seats").select("seat_label").eq("id", ta.seating_seat_id).maybeSingle(); cl = cs?.seat_label || null; }
-                companions.push({ full_name: taGuest.full_name || "Guest", preferred_name: taGuest.preferred_name || null, display_name: formatCompanionName({ full_name: taGuest.full_name, preferred_name: taGuest.preferred_name }, companionFormat), seat_label: cl });
-              }
+            if (table && myAssignment.seating_seat_id) {
+              const { data: seatRow } = await supabase.from("seating_seats").select("id,seat_label,seat_number").eq("id",myAssignment.seating_seat_id).eq("wedding_id",session.wedding_id).eq("seating_plan_id",publication.seating_plan_id).eq("seating_table_id",myAssignment.table_id).maybeSingle();
+              seat = seatRow;
             }
-            let mapData: Record<string, unknown> | null = null;
-            if (showRoomMap) {
-              const { data: plan } = await supabase.from("seating_plans").select("id, canvas_width, canvas_height, background_asset_id, background_opacity").eq("id", publication.seating_plan_id).maybeSingle();
-              const { data: allTables } = await supabase.from("seating_tables").select("id, table_number, name, shape, position_x, position_y, width, height, rotation, colour, capacity, zone").eq("plan_id", publication.seating_plan_id).is("archived_at", null);
-              const gtId = table?.id;
-              const { data: roomObjects } = await supabase.from("seating_room_objects").select("id, object_type, name, x_position, y_position, width, height, rotation, style_key, visible").eq("seating_plan_id", publication.seating_plan_id).is("archived_at", null).neq("visible", false);
-              const { data: zones } = await supabase.from("seating_zones").select("id, name, description, style_key, visible").eq("seating_plan_id", publication.seating_plan_id).neq("visible", false);
-              let backgroundAsset: Record<string, unknown> | null = null;
-              if (showFloorPlanBg && plan?.background_asset_id) {
-                const { data: bg } = await supabase.from("seating_background_assets").select("id, storage_path, width, height, x_position, y_position, opacity, visible").eq("id", plan.background_asset_id).maybeSingle();
-                if (bg?.storage_path) { const { data: signed } = await supabase.storage.from("private").createSignedUrl(bg.storage_path, 3600); backgroundAsset = { id: bg.id, storage_path: bg.storage_path, signed_url: signed?.signedUrl || null, width: bg.width, height: bg.height, x_position: bg.x_position, y_position: bg.y_position, opacity: bg.opacity, visible: bg.visible }; }
-              }
-              mapData = { tables: (allTables || []).map((t) => ({ id: t.id, table_number: t.table_number, name: t.name, shape: t.shape, position_x: Number(t.position_x), position_y: Number(t.position_y), width: Number(t.width), height: Number(t.height), rotation: Number(t.rotation), colour: t.colour, capacity: t.capacity, is_guest_table: t.id === gtId, zone: t.zone || null })), room_objects: (roomObjects || []).map((ro) => ({ id: ro.id, object_type: ro.object_type, name: ro.name, x_position: Number(ro.x_position), y_position: Number(ro.y_position), width: Number(ro.width), height: Number(ro.height), rotation: ro.rotation, style_key: ro.style_key, visible: ro.visible })), zones: (zones || []).map((z) => ({ id: z.id, name: z.name, description: z.description, style_key: z.style_key, visible: z.visible })), background_asset: backgroundAsset, canvas_width: plan?.canvas_width || 1200, canvas_height: plan?.canvas_height || 800 };
-            }
-            seatingData = { publication: { id: publication.id, status: publication.status, publication_revision: publication.publication_revision, published_at: publication.published_at, linked_event_id: publication.linked_event_id }, table: table ? { id: table.id, table_number: table.table_number, name: table.name, shape: table.shape, colour: table.colour, capacity: table.capacity } : null, seat: seat && showSeatNumbers ? { id: seat.id, seat_label: seat.seat_label, seat_number: seat.seat_number } : null, companions, lookup_settings: { reveal_companions: showCompanions, show_seat_numbers: showSeatNumbers, companion_name_format: companionFormat, show_companion_seat_labels: showCompanionSeatLabels, show_room_map: showRoomMap, show_floor_plan_background: showFloorPlanBg, show_entrance_route: showEntranceRoute }, wedding_day_note: portalSettings?.seating_guest_message || null, is_before_reveal: false, is_emergency_disabled: false, zone: table ? table.zone || null : null, map_data: mapData, updated_at: publication.published_at };
+            // Old publication snapshots do not include immutable table metadata,
+            // room geometry or companion identities. Do not expose draft maps
+            // or live companions pending a full snapshot format.
+            const showSeatNumbers = portalSettings?.show_seat_number !== false && lookup.reveal_seat !== false;
+            const showCompanions = false, showCompanionSeatLabels = false, showRoomMap = false, showFloorPlanBg = false, showEntranceRoute = false;
+            const companionFormat = "hidden", companions: Array<unknown> = [], mapData = null;
+            if (table && (!myAssignment.seating_seat_id || seat)) seatingData = { publication: { id: publication.id, status: publication.status, publication_revision: publication.publication_revision, published_at: publication.published_at, linked_event_id: publication.linked_event_id }, table: table ? { id: table.id, table_number: table.table_number, name: table.name, shape: table.shape, colour: table.colour, capacity: table.capacity } : null, seat: seat && showSeatNumbers ? { id: seat.id, seat_label: seat.seat_label, seat_number: seat.seat_number } : null, companions, lookup_settings: { reveal_companions: showCompanions, show_seat_numbers: showSeatNumbers, companion_name_format: companionFormat, show_companion_seat_labels: showCompanionSeatLabels, show_room_map: showRoomMap, show_floor_plan_background: showFloorPlanBg, show_entrance_route: showEntranceRoute }, wedding_day_note: portalSettings?.seating_guest_message || null, is_before_reveal: false, is_emergency_disabled: false, zone: table ? table.zone || null : null, map_data: mapData, updated_at: publication.published_at };
           }
         }
       }

@@ -1,3 +1,4 @@
+import { permittedRsvpEvent, validRsvpGuestIds } from "../_shared/rsvpGuards.ts";
 import { normalizeRsvpAttendance } from "../_shared/rsvpAttendance.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { edgeGuestCorsHeaders, resolveGuestCorsOrigin, sha256Hex, validGuestSessionSecret } from "../_shared/guestAccess.ts";
@@ -125,6 +126,10 @@ secureServe(async (req: Request) => {
     const body: RsvpSubmissionPayload = await req.json();
     const { session_hash, guest_responses, save_draft, idempotency_key } = body;
 
+    const reject = (error: string, status = 400) => new Response(JSON.stringify({ success: false, error }), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    const guestIds = validRsvpGuestIds(guest_responses);
+    if (!guestIds || (save_draft !== undefined && typeof save_draft !== "boolean")) return reject("Invalid RSVP request.");
+
     // ── Validate session ──
     if (!validGuestSessionSecret(session_hash)) {
       return new Response(
@@ -178,21 +183,23 @@ secureServe(async (req: Request) => {
       .eq("wedding_id", weddingId)
       .maybeSingle();
 
-    if (!invitation || invitation.status === "cancelled" || invitation.status === "archived" || !portalSettings?.portal_enabled || (portalSettings.portal_closes_at && new Date(portalSettings.portal_closes_at) <= new Date()) || !portalSettings?.rsvp_enabled) {
+    if (!invitation || !["ready", "sent"].includes(invitation.status) || !portalSettings?.portal_enabled || (portalSettings.portal_closes_at && new Date(portalSettings.portal_closes_at) <= new Date()) || !portalSettings?.rsvp_enabled) {
       return new Response(
         JSON.stringify({ success: false, error: "RSVPs are not currently open." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
-    // Repeat only the exact same request key after validating the session and invitation.
+    if (guestIds.length > 1 && portalSettings.household_rsvp_enabled !== true) return reject("Household responses are disabled.");
+    // Existing historical receipt rows do not prove all related writes completed.
     const idempotencyHash = !save_draft && typeof idempotency_key === "string" && /^[0-9a-f-]{36}$/.test(idempotency_key)
       ? await sha256Hex(`${weddingId}:${invitationId}:${idempotency_key}`) : null;
     if (idempotencyHash) {
-      const { data: previous } = await supabase.from("rsvp_submissions")
+      const { data: previous, error: receiptError } = await supabase.from("rsvp_submissions")
         .select("id, status, is_late").eq("wedding_id", weddingId)
         .eq("invitation_id", invitationId).eq("idempotency_key_hash", idempotencyHash).maybeSingle();
-      if (previous) return new Response(JSON.stringify({ success: true, message: "Your RSVP has already been received.", submission_id: previous.id, is_update: previous.status === "updated", is_late: previous.is_late }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (receiptError) throw new Error("Receipt lookup failed");
+      if (previous) return reject("This request was already attempted. Reload your response before submitting again.", 409);
     }
 
     // ── Check deadline ──
@@ -212,35 +219,43 @@ secureServe(async (req: Request) => {
     }
 
     // ── Fetch recipients for this invitation ──
-    const { data: recipients } = await supabase
+    const { data: recipients, error: recipientsError } = await supabase
       .from("invitation_recipients")
       .select("guest_id, recipient_role, ceremony_included, reception_included, evening_included, welcome_event_included, day_after_event_included, plus_one_allowed")
       .eq("invitation_id", invitationId)
       .eq("wedding_id", weddingId);
 
+    if (recipientsError || !recipients?.length) return reject("Invitation recipients unavailable.", 403);
     const recipientMap = new Map<string, Record<string, unknown>>();
     (recipients || []).forEach((r) => recipientMap.set(r.guest_id, r as unknown as unknown as Record<string, unknown>));
 
     // ── Fetch guests ──
-    const guestIds = Object.keys(guest_responses);
-    const { data: guests } = await supabase
+    const { data: guests, error: guestsError } = await supabase
       .from("guests")
       .select("id, full_name, plus_one_allowed, plus_one_status, named_plus_one_guest_id, approved_additional_children, age_band, household_id")
       .in("id", guestIds)
-      .eq("wedding_id", weddingId);
+      .eq("wedding_id", weddingId).eq("status", "active");
 
+    if (guestsError || guests?.length !== guestIds.length) return reject("Guest is not authorised for this invitation.", 403);
     const guestMap = new Map<string, Record<string, unknown>>();
     (guests || []).forEach((g) => guestMap.set(g.id, g as unknown as unknown as Record<string, unknown>));
 
     // ── Validate each guest belongs to this invitation ──
     for (const gId of guestIds) {
-      if (!recipientMap.has(gId)) {
+      if (!recipientMap.has(gId) || !guestMap.has(gId)) {
         return new Response(
           JSON.stringify({ success: false, error: `Guest is not authorised for this invitation.` }),
           { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
     }
+
+    const { data: previousResponses, error: previousError } = await supabase.from("rsvp_responses")
+      .select("guest_id, submitted_at, is_draft").eq("wedding_id", weddingId).eq("invitation_id", invitationId).in("guest_id", guestIds);
+    if (previousError) throw new Error("Existing response lookup failed");
+    if (portalSettings.allow_rsvp_updates === false && previousResponses?.some(r => r.submitted_at || r.is_draft === false)) return reject("RSVP changes are disabled.", 409);
+    if (portalSettings.rsvp_questions_locked_after && new Date(portalSettings.rsvp_questions_locked_after) <= new Date()
+      && Object.values(guest_responses).some(r => r.custom_answers?.length)) return reject("RSVP questions are locked.", 409);
 
     // Older clients can submit hidden defaults. Use the same values for
     // event validation, revision snapshots and inserts or amendments.
@@ -252,7 +267,7 @@ secureServe(async (req: Request) => {
     for (const [gId, rsvp] of Object.entries(guest_responses)) {
       const recipient = recipientMap.get(gId);
       const guest = guestMap.get(gId);
-      if (!recipient || !guest) continue;
+      if (!recipient || !guest) return reject("Guest is not authorised for this invitation.", 403);
 
       const validStatuses = ["attending", "not_attending", "maybe", "pending"];
       if (!validStatuses.includes(rsvp.response_status)) {
@@ -277,6 +292,22 @@ secureServe(async (req: Request) => {
             JSON.stringify({ success: false, error: `You are not invited to that event.` }),
             { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
           );
+        }
+      }
+
+      // Validate per-event IDs before any write; audience rows are scoped to the same wedding.
+      if (rsvp.event_responses?.length) {
+        const ids = rsvp.event_responses.map(er => er.event_id);
+        if (new Set(ids).size !== ids.length) return reject("Duplicate event.");
+        const { data: events, error: eventError } = await supabase.from("wedding_events")
+          .select("id,event_type,status,visibility,reveal_at").eq("wedding_id", weddingId).in("id", ids);
+        const { data: audiences, error: audienceError } = await supabase.from("wedding_event_audiences")
+          .select("event_id,audience_type,invitation_id,guest_id,household_id").eq("wedding_id", weddingId).in("event_id", ids);
+        if (eventError || audienceError || events?.length !== ids.length || !audiences) return reject("Event access unavailable.", 403);
+        for (const er of rsvp.event_responses) {
+          const event = events.find(e => e.id === er.event_id);
+          if (!event || !permittedRsvpEvent(event, recipient, audiences.filter(a => a.event_id === er.event_id), invitationId, gId, guest.household_id, Date.now())) return reject("You are not invited to that event.", 403);
+          if (er.meal_option_id && !(Array.isArray(portalSettings.meal_options) && portalSettings.meal_options.includes(er.meal_option_id))) return reject("Invalid event meal option.");
         }
       }
 
@@ -342,15 +373,17 @@ secureServe(async (req: Request) => {
     // ── Find or create submission ──
     const submittingGuestId = guestIds[0];
 
-    const { data: existingSubmission } = await supabase
+    const { data: existingSubmission, error: submissionError } = await supabase
       .from("rsvp_submissions")
       .select("id, revision, status, submitted_at")
+      .eq("wedding_id", weddingId)
       .eq("invitation_id", invitationId)
       .eq("submitted_by_guest_id", submittingGuestId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
+    if (submissionError) throw new Error("Submission lookup failed");
     let submissionId: string;
     let revisionNumber: number;
     const isResubmission = ["submitted", "updated"].includes(existingSubmission?.status || "") && !save_draft;
@@ -366,9 +399,9 @@ secureServe(async (req: Request) => {
           is_late: isLate,
           submitted_at: save_draft ? existingSubmission.submitted_at : new Date().toISOString(),
           updated_at: new Date().toISOString(),
-          idempotency_key_hash: idempotencyHash,
+          idempotency_key_hash: null,
         })
-        .eq("id", submissionId);
+        .eq("id", submissionId).eq("wedding_id", weddingId).throwOnError();
     } else {
       const { data: newSub } = await supabase
         .from("rsvp_submissions")
@@ -379,7 +412,7 @@ secureServe(async (req: Request) => {
           status: save_draft ? "draft" : "submitted",
           revision: 1,
           is_late: isLate,
-          idempotency_key_hash: idempotencyHash,
+          idempotency_key_hash: null,
           started_at: new Date().toISOString(),
           submitted_at: save_draft ? null : new Date().toISOString(),
         })
@@ -414,13 +447,13 @@ secureServe(async (req: Request) => {
         revision_number: revisionNumber,
         snapshot_data: safeSnapshot,
         change_summary: isResubmission ? "RSVP response updated" : "RSVP response submitted",
-      });
+      }).throwOnError();
     }
 
     // ── Upsert each guest's RSVP response ──
     const responseIds: Record<string, string> = {};
     for (const [gId, rsvp] of Object.entries(guest_responses)) {
-      const { data: existingRes } = await supabase
+      const { data: existingRes, error: responseLookupError } = await supabase
         .from("rsvp_responses")
         .select("id, submitted_at, is_draft")
         .eq("wedding_id", weddingId)
@@ -428,6 +461,7 @@ secureServe(async (req: Request) => {
         .eq("guest_id", gId)
         .maybeSingle();
 
+      if (responseLookupError) throw new Error("Response lookup failed");
       const guest = guestMap.get(gId);
       const rsvpPayload = {
         wedding_id: weddingId,
@@ -489,7 +523,7 @@ secureServe(async (req: Request) => {
         if (sd.cross_contamination_concern) dietaryParts.push('Cross-contamination concern');
         if (sd.additional_notes) dietaryParts.push(sd.additional_notes);
         if (dietaryParts.length > 0) {
-          await supabase.from("rsvp_responses").update({ dietary_requirements: dietaryParts.join('; ') }).eq("id", responseId);
+          await supabase.from("rsvp_responses").update({ dietary_requirements: dietaryParts.join('; ') }).eq("id", responseId).eq("wedding_id", weddingId).throwOnError();
         }
       }
 
@@ -513,7 +547,7 @@ secureServe(async (req: Request) => {
 
       // ── Sync custom answers ──
       if (rsvp.custom_answers?.length) {
-        await supabase.from("rsvp_custom_answers").delete().eq("response_id", responseId);
+        await supabase.from("rsvp_custom_answers").delete().eq("response_id", responseId).eq("wedding_id", weddingId).throwOnError();
 
         const answers = rsvp.custom_answers.map((a) => ({
           wedding_id: weddingId,
@@ -525,7 +559,7 @@ secureServe(async (req: Request) => {
           answer_type: a.answer_type,
           updated_at: new Date().toISOString(),
         }));
-        await supabase.from("rsvp_custom_answers").insert(answers);
+        await supabase.from("rsvp_custom_answers").insert(answers).throwOnError();
       }
 
       // ── Sync event responses ──
@@ -537,7 +571,7 @@ secureServe(async (req: Request) => {
           .eq("wedding_id", weddingId).eq("invitation_id", invitationId).eq("guest_id", gId);
         if (error) throw new Error("Failed to clear RSVP event attendance");
       } else if (rsvp.event_responses && rsvp.event_responses.length > 0) {
-        await supabase.from("rsvp_event_responses").delete().eq("guest_id", gId).eq("invitation_id", invitationId);
+        await supabase.from("rsvp_event_responses").delete().eq("guest_id", gId).eq("invitation_id", invitationId).eq("wedding_id", weddingId).throwOnError();
 
         const eventRows = rsvp.event_responses.map((er) => ({
           wedding_id: weddingId,
@@ -549,25 +583,19 @@ secureServe(async (req: Request) => {
           meal_option_id: er.meal_option_id || null,
           updated_at: new Date().toISOString(),
         }));
-        await supabase.from("rsvp_event_responses").insert(eventRows);
+        await supabase.from("rsvp_event_responses").insert(eventRows).throwOnError();
       }
 
       // ── Update guest rsvp_status ──
       if (!save_draft) {
-        await supabase.from("guests").update({ rsvp_status: rsvp.response_status === "attending" ? "accepted" : rsvp.response_status === "not_attending" ? "declined" : "pending", updated_at: new Date().toISOString() }).eq("id", gId);
+        await supabase.from("guests").update({ rsvp_status: rsvp.response_status === "attending" ? "accepted" : rsvp.response_status === "not_attending" ? "declined" : "pending", updated_at: new Date().toISOString() }).eq("id", gId).eq("wedding_id", weddingId).throwOnError();
 
         // ── Create plus-one guest record ──
         if (rsvp.plus_one_confirmed && rsvp.plus_one_name?.trim() && guest?.plus_one_status === "approved_unnamed") {
-          const { data: existingPlusOne } = await supabase
-            .from("guests")
-            .select("id")
-            .eq("wedding_id", weddingId)
-            .eq("status", "active")
-            .or(`named_plus_one_guest_id.eq.${gId},full_name.like.${rsvp.plus_one_name.trim()}`)
-            .maybeSingle();
+          const existingPlusOne = guest.named_plus_one_guest_id;
 
           if (!existingPlusOne) {
-            const { data: newPlusOne } = await supabase
+            const { data: newPlusOne, error: plusOneError } = await supabase
               .from("guests")
               .insert({
                 wedding_id: weddingId,
@@ -585,6 +613,7 @@ secureServe(async (req: Request) => {
               .select("id")
               .single();
 
+            if (plusOneError || !newPlusOne) throw new Error("Plus-one creation failed");
             if (newPlusOne) {
               await supabase.from("guests")
                 .update({ plus_one_name: rsvp.plus_one_name.trim(), plus_one_status: "confirmed", named_plus_one_guest_id: newPlusOne.id, updated_at: new Date().toISOString() })
@@ -603,7 +632,7 @@ secureServe(async (req: Request) => {
                 plus_one_allowed: false,
                 created_at: new Date().toISOString(),
                 updated_at: new Date().toISOString(),
-              });
+              }).throwOnError();
             }
           }
         }
@@ -624,7 +653,10 @@ secureServe(async (req: Request) => {
       actor_type: "guest",
       event_type: save_draft ? "rsvp_draft_saved" : isResubmission ? "rsvp_updated" : "rsvp_submitted",
       summary: activitySummary,
-    });
+    }).throwOnError();
+    // A receipt is written last. This reduces false success but does not make
+    // separate REST writes atomic or simultaneous requests safe.
+    if (idempotencyHash) await supabase.from("rsvp_submissions").update({ idempotency_key_hash: idempotencyHash }).eq("id", submissionId).eq("wedding_id", weddingId).eq("revision", revisionNumber).select("id").single().throwOnError();
 
     return new Response(
       JSON.stringify({
